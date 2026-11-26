@@ -142,6 +142,7 @@
 #include <config_auto.h>
 #endif  /* HAVE_CONFIG_H */
 
+#include <string.h>
 #include "allheaders.h"
 
 static l_int32 sudokuValidState(l_int32  *state);
@@ -258,6 +259,8 @@ SARRAY   *saline, *sa1, *sa2;
  * Notes:
  *      (1) The string is formatted as 81 single digits, each separated
  *          by 81 spaces.
+ *      (2) The 81 numbers are read at a stride of 2 characters, so the
+ *          string must hold at least 2 * 81 - 1 characters.
  * </pre>
  */
 l_int32 *
@@ -268,6 +271,8 @@ l_int32  *array;
 
     if (!str)
         return (l_int32 *)ERROR_PTR("str not defined", __func__, NULL);
+    if (strlen(str) < 2 * 81 - 1)
+        return (l_int32 *)ERROR_PTR("str too short", __func__, NULL);
 
         /* Read in the initial solution */
     array = (l_int32 *)LEPT_CALLOC(81, sizeof(l_int32));
