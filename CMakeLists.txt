@@ -343,6 +343,18 @@ add_subdirectory(src)
 get_target_property(leptonica_NAME leptonica NAME)
 get_target_property(leptonica_OUTPUT_NAME leptonica OUTPUT_NAME)
 
+# A program which uses a static Leptonica library must also be linked with
+# the libraries which Leptonica uses. pkg-config only gives private libraries
+# with the option --static, so they are not private in a static only build.
+set(pkgs_public "")
+set(libs_public "")
+if(NOT BUILD_SHARED_LIBS)
+  set(pkgs_public "${pkgs_private}")
+  set(libs_public "${libs_private}")
+  set(pkgs_private "")
+  set(libs_private "")
+endif()
+
 configure_file(lept.pc.cmake ${CMAKE_CURRENT_BINARY_DIR}/lept.pc.in @ONLY)
 # to resolve generator expression in OUTPUT_NAME
 set(pkg_conf_name lept.pc)
