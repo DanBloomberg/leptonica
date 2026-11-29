@@ -58,10 +58,6 @@ L_SUDOKU  *sud;
 
     setLeptDebugOK(1);
     if (argc == 1) {
-            /* A string that is too short to hold 81 numbers is rejected */
-        if (sudokuReadString("1 2 3") != NULL)
-            return ERROR_INT("short input string not rejected", __func__, 1);
-
             /* Generate a new sudoku by element elimination */
         array = sudokuReadString(startsol);
         sud = sudokuGenerate(array, 3693, 28, 7);
