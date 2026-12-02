@@ -341,6 +341,31 @@ L_REGPARAMS  *rp;
     pixaaAddPixa(paa, pixa, L_INSERT);
     kernelDestroy(&kel1);
 
+        /* Test that a kernel origin outside the kernel is rejected,
+         * both when reading a serialized kernel and when reading the
+         * ascii kernel file format */
+    kel1 = kernelCreateFromString(5, 5, 2, 2, kdatastr);
+    kernelSetOrigin(kel1, 5, 5);
+    kernelWrite("/tmp/lept/regout/badorigin1.kel", kel1);
+    kernelDestroy(&kel1);
+    kel2 = kernelRead("/tmp/lept/regout/badorigin1.kel");
+    regTestCompareValues(rp, 1, (kel2 == NULL) ? 1 : 0, 0.0);  /* 21 */
+    kernelDestroy(&kel2);
+
+    sa = sarrayCreate(0);
+    sarrayAddString(sa, "3 5", L_COPY);
+    sarrayAddString(sa, "3 2", L_COPY);  /* cy = 3 is outside the kernel */
+    sarrayAddString(sa, "20.5   50   80    50   20", L_COPY);
+    sarrayAddString(sa, "82.    120  180   120  80", L_COPY);
+    sarrayAddString(sa, "22.1   50   80    50   20", L_COPY);
+    str = sarrayToString(sa, 1);
+    l_binaryWrite("/tmp/lept/regout/badorigin2.kel", "w", str, strlen(str));
+    kel2 = kernelCreateFromFile("/tmp/lept/regout/badorigin2.kel");
+    regTestCompareValues(rp, 1, (kel2 == NULL) ? 1 : 0, 0.0);  /* 22 */
+    kernelDestroy(&kel2);
+    sarrayDestroy(&sa);
+    lept_free(str);
+
     pixd = pixaaDisplayByPixa(paa, 10, 1.0, 20, 20, 0);
     pixDisplayWithTitle(pixd, 100, 100, NULL, rp->display);
     pixWrite("/tmp/lept/regout/kernel.jpg", pixd, IFF_JFIF_JPEG);

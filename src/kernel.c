@@ -556,6 +556,10 @@ L_KERNEL  *kel;
         L_ERROR("sx = %d or sy = %d > %d\n", __func__, sx, sy, MaxArraySize);
         return NULL;
     }
+    if (cy < 0 || cy >= sy)
+        return (L_KERNEL *)ERROR_PTR("cy invalid", __func__, NULL);
+    if (cx < 0 || cx >= sx)
+        return (L_KERNEL *)ERROR_PTR("cx invalid", __func__, NULL);
     if ((kel = kernelCreate(sy, sx)) == NULL)
         return (L_KERNEL *)ERROR_PTR("kel not made", __func__, NULL);
     kernelSetOrigin(kel, cy, cx);
@@ -787,9 +791,14 @@ L_KERNEL  *kel;
         return NULL;
     }
     line = sarrayGetString(sa, first + 1, L_NOCOPY);
-    if (sscanf(line, "%d %d", &cy, &cx) != 2) {
+    if (!line || sscanf(line, "%d %d", &cy, &cx) != 2) {
         sarrayDestroy(&sa);
         return (L_KERNEL *)ERROR_PTR("error reading cy,cx", __func__, NULL);
+    }
+    if (cy < 0 || cy >= h || cx < 0 || cx >= w) {
+        L_ERROR("invalid origin: cy = %d, cx = %d\n", __func__, cy, cx);
+        sarrayDestroy(&sa);
+        return NULL;
     }
 
         /* Extract the data.  This ends when we reach eof, or when we
