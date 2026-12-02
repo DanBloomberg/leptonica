@@ -348,7 +348,10 @@ L_REGPARAMS  *rp;
     kernelSetOrigin(kel1, 5, 5);
     kernelWrite("/tmp/lept/regout/badorigin1.kel", kel1);
     kernelDestroy(&kel1);
+    lept_stderr("******************************************************\n");
+    lept_stderr("******     This error message is intentional    ******\n");
     kel2 = kernelRead("/tmp/lept/regout/badorigin1.kel");
+    lept_stderr("******************************************************\n");
     regTestCompareValues(rp, 1, (kel2 == NULL) ? 1 : 0, 0.0);  /* 21 */
     kernelDestroy(&kel2);
 
@@ -360,7 +363,10 @@ L_REGPARAMS  *rp;
     sarrayAddString(sa, "22.1   50   80    50   20", L_COPY);
     str = sarrayToString(sa, 1);
     l_binaryWrite("/tmp/lept/regout/badorigin2.kel", "w", str, strlen(str));
+    lept_stderr("******************************************************\n");
+    lept_stderr("******     This error message is intentional    ******\n");
     kel2 = kernelCreateFromFile("/tmp/lept/regout/badorigin2.kel");
+    lept_stderr("******************************************************\n");
     regTestCompareValues(rp, 1, (kel2 == NULL) ? 1 : 0, 0.0);  /* 22 */
     kernelDestroy(&kel2);
     sarrayDestroy(&sa);

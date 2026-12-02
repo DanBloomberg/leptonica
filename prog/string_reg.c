@@ -91,7 +91,7 @@ L_REGPARAMS  *rp;
     lept_free(str1);
 
         /* Finding all sequences */
-    str1 = (char *)l_binaryRead("kernel_reg.c", &size1);
+    str1 = (char *)l_binaryRead("string_testfile.txt", &size1);
     da = arrayFindEachSequence((l_uint8 *)str1, size1,
                                (l_uint8 *)"Destroy", 7);
     regTestCompareValues(rp, 35, l_dnaGetCount(da), 0.0);  /* 7 */
@@ -99,7 +99,7 @@ L_REGPARAMS  *rp;
     lept_free(str1);
 
         /* Replacing all sequences */
-    str1 = (char *)l_binaryRead("kernel_reg.c", &size1);
+    str1 = (char *)l_binaryRead("string_testfile.txt", &size1);
     data1 = arrayReplaceEachSequence((l_uint8 *)str1, size1,
                                      (l_uint8 *)"Destroy", 7,
                                      (l_uint8 *)"####", 4, &size2, &count);
@@ -117,7 +117,7 @@ L_REGPARAMS  *rp;
     lept_free(str1);
 
         /* Generating sarray from strings, and v.v  */
-    str0 = (char *)l_binaryRead("kernel_reg.c", &size1);
+    str0 = (char *)l_binaryRead("string_testfile.txt", &size1);
     str0[2500] = '\0';
     sa1 = sarrayCreateWordsFromString(str0 + 2000);
     sa2 = sarrayCreateLinesFromString(str0 + 2000, 0);
@@ -153,7 +153,7 @@ L_REGPARAMS  *rp;
     sarrayDestroy(&sa3);
 
         /* Test sarray serialization */
-    str1 = (char *)l_binaryRead("kernel_reg.c", &size1);
+    str1 = (char *)l_binaryRead("string_testfile.txt", &size1);
     sa1 = sarrayCreateLinesFromString(str1, 0);
     sarrayWrite("/tmp/lept/string/test7.txt", sa1);
     sa2 = sarrayRead("/tmp/lept/string/test7.txt");
@@ -169,9 +169,9 @@ L_REGPARAMS  *rp;
          *   - replace 200 bytes by 10 bytes
          *   - remove the 10 bytes
          *   - recover the 200 bytes and insert back  */
-    fileReplaceBytes("kernel_reg.c", 100, 200, (l_uint8 *)"abcdefghij",
+    fileReplaceBytes("string_testfile.txt", 100, 200, (l_uint8 *)"abcdefghij",
                      sizeof("abcdefghij"), "/tmp/lept/string/junk1.txt");
-    str1 = (char *)l_binaryRead("kernel_reg.c", &size1);
+    str1 = (char *)l_binaryRead("string_testfile.txt", &size1);
     fileReplaceBytes("/tmp/lept/string/junk1.txt", 100, sizeof("abcdefghij"),
                      NULL, 0, "/tmp/lept/string/junk2.txt");
     str2 = stringCopySegment(str1, 100, 200);
@@ -185,8 +185,8 @@ L_REGPARAMS  *rp;
     lept_free(str3);
 
         /* File splitting by lines */
-    str1 = (char *)l_binaryRead("kernel_reg.c", &size1);
-    fileSplitLinesUniform("kernel_reg.c", 3, 1, "/tmp/lept/string/split",
+    str1 = (char *)l_binaryRead("string_testfile.txt", &size1);
+    fileSplitLinesUniform("string_testfile.txt", 3, 1, "/tmp/lept/string/split",
                           ".txt");
     str2 = NULL;
     for (i = 0; i < 3; i++) {  /* put the pieces back together */
@@ -201,7 +201,7 @@ L_REGPARAMS  *rp;
     lept_free(str2);
 
         /* Sarray splitting by lines */
-    str1 = (char *)l_binaryRead("kernel_reg.c", &size1);
+    str1 = (char *)l_binaryRead("string_testfile.txt", &size1);
     sa1 = sarrayCreateLinesFromString(str1, 0);
     sa2 = sarrayConcatUniformly(sa1, 6, 0);  /* into 6 strings */
     sa3 = sarrayCreate(0);
