@@ -3275,7 +3275,7 @@ pixGetRasterData(PIX       *pixs,
                  l_uint8  **pdata,
                  size_t    *pnbytes)
 {
-l_int32    w, h, d, wpl, i, j, rval, gval, bval;
+l_int32    w, h, d, wpl, i, j, val, rval, gval, bval;
 l_int32    databpl;  /* bytes for each raster line in returned data */
 l_uint8   *line, *data;  /* packed data in returned array */
 l_uint32  *rline, *rdata;  /* data in pix raster */
@@ -3316,8 +3316,11 @@ l_uint32  *rline, *rdata;  /* data in pix raster */
              for (j = 0; j < databpl; j++)
                   line[j] = GET_DATA_BYTE(rline, j);
          } else if (d == 16) {
-             for (j = 0; j < w; j++)
-                  line[2 * j] = GET_DATA_TWO_BYTES(rline, j);
+             for (j = 0; j < w; j++) {  /* MSB first */
+                  val = GET_DATA_TWO_BYTES(rline, j);
+                  line[2 * j] = (val >> 8) & 0xff;
+                  line[2 * j + 1] = val & 0xff;
+             }
          } else {  /* d == 32 bpp rgb */
              for (j = 0; j < w; j++) {
                   extractRGBValues(rline[j], &rval, &gval, &bval);
