@@ -1910,8 +1910,8 @@ FILE    *fp;
  *
  * <pre>
  * Notes:
- *      (1) On big-endian hardware, this does byte-swapping on each of
- *          the 4-byte words in the dpix data.  On little-endians,
+ *      (1) On big-endian hardware, this reverses the byte order of each
+ *          of the 8-byte values in the dpix data.  On little-endians,
  *          the data is unchanged.  This is used for serialization
  *          of dpix; the data is serialized in little-endian byte
  *          order because most hardware is little-endian.
@@ -1933,20 +1933,27 @@ dpixEndianByteSwap(DPIX  *dpixd,
     {
     l_uint32  *data;
     l_int32    i, j, w, h;
-    l_uint32   word;
+    l_uint32   word0, word1;
 
         dpixGetDimensions(dpixs, &w, &h);
         if (!dpixd)
             dpixd = dpixCopy(dpixs);
 
+            /* Reverse the 8 bytes of each value: swap the bytes
+             * in each of the two 32-bit words, and swap the words. */
         data = (l_uint32 *)dpixGetData(dpixd);
         for (i = 0; i < h; i++) {
-            for (j = 0; j < 2 * w; j++, data++) {
-                word = *data;
-                *data = (word >> 24) |
-                        ((word >> 8) & 0x0000ff00) |
-                        ((word << 8) & 0x00ff0000) |
-                        (word << 24);
+            for (j = 0; j < w; j++, data += 2) {
+                word0 = data[0];
+                word1 = data[1];
+                data[0] = (word1 >> 24) |
+                          ((word1 >> 8) & 0x0000ff00) |
+                          ((word1 << 8) & 0x00ff0000) |
+                          (word1 << 24);
+                data[1] = (word0 >> 24) |
+                          ((word0 >> 8) & 0x0000ff00) |
+                          ((word0 << 8) & 0x00ff0000) |
+                          (word0 << 24);
             }
         }
         return dpixd;
