@@ -659,6 +659,8 @@ numaSetCount(NUMA    *na,
 {
     if (!na)
         return ERROR_INT("na not defined", __func__, 1);
+    if (newcount < 0)
+        return ERROR_INT("newcount < 0", __func__, 1);
     if (newcount > na->nalloc) {
         if ((na->array = (l_float32 *)reallocNew((void **)&na->array,
                          sizeof(l_float32) * na->nalloc,

@@ -632,6 +632,8 @@ l_dnaSetCount(L_DNA   *da,
 {
     if (!da)
         return ERROR_INT("da not defined", __func__, 1);
+    if (newcount < 0)
+        return ERROR_INT("newcount < 0", __func__, 1);
     if (newcount > da->nalloc) {
         if ((da->array = (l_float64 *)reallocNew((void **)&da->array,
                          sizeof(l_float64) * da->nalloc,
