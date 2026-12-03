@@ -4,9 +4,10 @@ name: CIFuzz
 on:
   pull_request:
     branches:
-    - main
+    - master
     paths:
     - '**.c'
+    - '**.cc'
     - '**.h'
   workflow_dispatch:
 
