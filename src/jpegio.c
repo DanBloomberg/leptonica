@@ -798,7 +798,7 @@ l_int32                      i, j, k;
 l_int32                      w, h, d, wpl, spp, colorflag, rowsamples;
 l_uint32                    *ppixel, *line, *data;
 JSAMPROW                     rowbuffer;
-PIX                         *pix;
+PIX                         *pix, *pix1;
 struct jpeg_compress_struct  cinfo = { 0 };
 struct jpeg_error_mgr        jerr = { 0 };
 char                        *text;
@@ -834,6 +834,18 @@ jmp_buf                      jmpbuf;  /* must be local to the function */
     }
     if (!pix)
         return ERROR_INT("pix not made", __func__, 1);
+
+        /* Removing a colormap that has only black and white gives 1 bpp.
+         * Everything below requires 8, 24 or 32 bpp. */
+    d = pixGetDepth(pix);
+    if (d != 8 && d != 24 && d != 32) {
+        L_INFO("converting from %d to 8 bpp\n", __func__, d);
+        pix1 = pixConvertTo8(pix, 0);  /* 8 bpp, no cmap */
+        pixDestroy(&pix);
+        pix = pix1;
+        if (!pix)
+            return ERROR_INT("pix not made", __func__, 1);
+    }
     pixSetPadBits(pix, 0);
 
     rewind(fp);
