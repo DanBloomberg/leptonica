@@ -1280,7 +1280,15 @@ PIX        *pixd;
         }
     }
 
-        /* Map to the full dynamic range */
+        /* If all pixels are 0, return the cleared image.  This avoids
+         * a division by 0 in the calculation of the scaling factor. */
+    if (max == 0)
+        return pixd;
+
+        /* Map to the full dynamic range.  With log scaling, pixels with
+         * value 0 are mapped to 0: the log table has -inf for them, which
+         * cannot be converted to an integer.  For the same reason, if the
+         * max value is 1 (log = 0), all pixels are mapped to 0. */
     if (d == 4) {
         if (type == L_LINEAR_SCALE) {
             factor = 255.f / (l_float32)max;
@@ -1295,13 +1303,14 @@ PIX        *pixd;
             }
         } else {  /* type == L_LOG_SCALE) */
             tab = makeLogBase2Tab();
-            factor = 255.f / getLogBase2(max, tab);
+            factor = (max > 1) ? 255.f / getLogBase2(max, tab) : 0.f;
             for (i = 0; i < h; i++) {
                 lines = datas + i * wpls;
                 lined = datad + i * wpld;
                 for (j = 0; j < w; j++) {
                     sval = GET_DATA_QBIT(lines, j);
-                    dval = (l_uint8)(factor * getLogBase2(sval, tab) + 0.5);
+                    dval = (sval == 0) ? 0 :
+                           (l_uint8)(factor * getLogBase2(sval, tab) + 0.5);
                     SET_DATA_BYTE(lined, j, dval);
                 }
             }
@@ -1321,13 +1330,14 @@ PIX        *pixd;
             }
         } else {  /* type == L_LOG_SCALE) */
             tab = makeLogBase2Tab();
-            factor = 255.f / getLogBase2(max, tab);
+            factor = (max > 1) ? 255.f / getLogBase2(max, tab) : 0.f;
             for (i = 0; i < h; i++) {
                 lines = datas + i * wpls;
                 lined = datad + i * wpld;
                 for (j = 0; j < w; j++) {
                     sval = GET_DATA_BYTE(lines, j);
-                    dval = (l_uint8)(factor * getLogBase2(sval, tab) + 0.5);
+                    dval = (sval == 0) ? 0 :
+                           (l_uint8)(factor * getLogBase2(sval, tab) + 0.5);
                     SET_DATA_BYTE(lined, j, dval);
                 }
             }
@@ -1347,13 +1357,14 @@ PIX        *pixd;
             }
         } else {  /* type == L_LOG_SCALE) */
             tab = makeLogBase2Tab();
-            factor = 255.f / getLogBase2(max, tab);
+            factor = (max > 1) ? 255.f / getLogBase2(max, tab) : 0.f;
             for (i = 0; i < h; i++) {
                 lines = datas + i * wpls;
                 lined = datad + i * wpld;
                 for (j = 0; j < w; j++) {
                     sval = GET_DATA_TWO_BYTES(lines, j);
-                    dval = (l_uint8)(factor * getLogBase2(sval, tab) + 0.5);
+                    dval = (sval == 0) ? 0 :
+                           (l_uint8)(factor * getLogBase2(sval, tab) + 0.5);
                     SET_DATA_BYTE(lined, j, dval);
                 }
             }
@@ -1373,13 +1384,14 @@ PIX        *pixd;
             }
         } else {  /* type == L_LOG_SCALE) */
             tab = makeLogBase2Tab();
-            factor = 255.f / getLogBase2(max, tab);
+            factor = (max > 1) ? 255.f / getLogBase2(max, tab) : 0.f;
             for (i = 0; i < h; i++) {
                 lines = datas + i * wpls;
                 lined = datad + i * wpld;
                 for (j = 0; j < w; j++) {
                     sval = lines[j];
-                    dval = (l_uint8)(factor * getLogBase2(sval, tab) + 0.5);
+                    dval = (sval == 0) ? 0 :
+                           (l_uint8)(factor * getLogBase2(sval, tab) + 0.5);
                     SET_DATA_BYTE(lined, j, dval);
                 }
             }
@@ -1461,7 +1473,7 @@ PIX        *pixd;
         }
     } else {  /* type == L_LOG_SCALE) */
         tab = makeLogBase2Tab();
-        factor = 255.f / getLogBase2(max, tab);
+        factor = (max > 1) ? 255.f / getLogBase2(max, tab) : 0.f;
         for (i = 0; i < h; i++) {
             lines = datas + i * wpls;
             lined = datad + i * wpld;
@@ -1535,14 +1547,20 @@ logScaleRGBVal(l_uint32    sval,
                l_float32  *tab,
                l_float32   factor)
 {
+l_int32   i;
+l_uint32  val[3];
 l_uint32  dval;
 
-    dval = ((l_uint8)(factor * getLogBase2(sval >> 24, tab) + 0.5f) << 24) |
-           ((l_uint8)(factor * getLogBase2(((sval >> 16) & 0xff), tab) + 0.5f)
-                     << 16) |
-           ((l_uint8)(factor * getLogBase2(((sval >> 8) & 0xff), tab) + 0.5f)
-                     << 8) |
-           (sval & 0xff);
+        /* The log of 0 is -inf, which cannot be converted to an integer;
+         * map a component with value 0 to 0. */
+    val[0] = sval >> 24;
+    val[1] = (sval >> 16) & 0xff;
+    val[2] = (sval >> 8) & 0xff;
+    for (i = 0; i < 3; i++) {
+        if (val[i] != 0)
+            val[i] = (l_uint8)(factor * getLogBase2(val[i], tab) + 0.5f);
+    }
+    dval = (val[0] << 24) | (val[1] << 16) | (val[2] << 8) | (sval & 0xff);
     return dval;
 }
 
