@@ -355,7 +355,11 @@ PIXCMAP     *cmap;
                    "convention is fully transparent image\n", __func__);
             L_INFO("converting (fully transparent 1 spp) ==> RGBA\n", __func__);
             pixDestroy(&pix);
-            pix = pixCreate(w, h, 32);  /* init to alpha = 0 (transparent) */
+                /* Init to alpha = 0 (transparent) */
+            if ((pix = pixCreate(w, h, 32)) == NULL) {
+                png_destroy_read_struct(&png_ptr, &info_ptr, &end_info);
+                return (PIX *)ERROR_PTR("rgba pix not made", __func__, NULL);
+            }
             pixSetSpp(pix, 4);
         } else {
             L_INFO("converting (cmap + alpha) ==> RGBA\n", __func__);
@@ -375,7 +379,11 @@ PIXCMAP     *cmap;
             pixDestroy(&pix);
 
                 /* Start over with 32 bit RGBA */
-            pix = pixCreate(w, h, 32);
+            if ((pix = pixCreate(w, h, 32)) == NULL) {
+                pixcmapDestroy(&cmap);
+                png_destroy_read_struct(&png_ptr, &info_ptr, &end_info);
+                return (PIX *)ERROR_PTR("rgba pix not made", __func__, NULL);
+            }
             wpl = pixGetWpl(pix);
             data = pixGetData(pix);
             pixSetSpp(pix, 4);
@@ -1746,7 +1754,11 @@ PIXCMAP     *cmap;
                    "convention is fully transparent image\n", __func__);
             L_INFO("converting (fully transparent 1 spp) ==> RGBA\n", __func__);
             pixDestroy(&pix);
-            pix = pixCreate(w, h, 32);  /* init to alpha = 0 (transparent) */
+                /* Init to alpha = 0 (transparent) */
+            if ((pix = pixCreate(w, h, 32)) == NULL) {
+                png_destroy_read_struct(&png_ptr, &info_ptr, &end_info);
+                return (PIX *)ERROR_PTR("rgba pix not made", __func__, NULL);
+            }
             pixSetSpp(pix, 4);
         } else {
             L_INFO("converting (cmap + alpha) ==> RGBA\n", __func__);
@@ -1766,7 +1778,11 @@ PIXCMAP     *cmap;
             pixDestroy(&pix);
 
                 /* Start over with 32 bit RGBA */
-            pix = pixCreate(w, h, 32);
+            if ((pix = pixCreate(w, h, 32)) == NULL) {
+                pixcmapDestroy(&cmap);
+                png_destroy_read_struct(&png_ptr, &info_ptr, &end_info);
+                return (PIX *)ERROR_PTR("rgba pix not made", __func__, NULL);
+            }
             wpl = pixGetWpl(pix);
             data = pixGetData(pix);
             pixSetSpp(pix, 4);
