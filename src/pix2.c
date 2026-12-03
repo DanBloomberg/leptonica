@@ -1430,11 +1430,13 @@ l_uint32  *data, *pword;
         return 1;
     }
 
-    if (by < 0)
+    if (by < 0) {
+        bh += by;  /* reduce bh */
         by = 0;
+    }
     if (by >= h)
         return ERROR_INT("start y not in image", __func__, 1);
-    if (by + bh > h)
+    if (bh > h - by)
         bh = h - by;
 
     data = pixGetData(pix);
