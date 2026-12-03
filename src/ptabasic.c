@@ -416,7 +416,7 @@ l_int32  i, n;
         return 1;
     }
 
-    if (n > pta->nalloc) {
+    if (n >= pta->nalloc) {
         if (ptaExtendArrays(pta))
             return ERROR_INT("extension failed", __func__, 1);
     }
