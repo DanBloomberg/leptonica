@@ -109,7 +109,9 @@ if(NOT SW_BUILD)
 
   if(ENABLE_WEBP AND WebP_FOUND)
     set(HAVE_LIBWEBP 1)
-    set(HAVE_LIBWEBP_ANIM 1)
+    if(WebP_MUX_FOUND)
+      set(HAVE_LIBWEBP_ANIM 1)
+    endif()
   endif()
 
   if(ENABLE_ZLIB AND ZLIB_FOUND)
