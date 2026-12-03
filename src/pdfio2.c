@@ -2996,8 +2996,8 @@ getPdfRendererResolution(const char  *infile,
                          const char  *outdir,
                          l_int32     *pres)
 {
-char      buf[256];
-char     *tail, *basename, *fname;
+char      buf[64];
+char     *tail, *basename, *fname, *outroot, *qinfile, *qoutroot, *cmd;
 l_int32   ret, res, medw, medh, medmax, npages, pageno, w, h;
 SARRAY   *sa;
 
@@ -3042,11 +3042,24 @@ SARRAY   *sa;
     pageno = (npages > 0) ? (npages + 1) / 2 : 1;
     splitPathAtDirectory(infile, NULL, &tail);
     splitPathAtExtension(tail, &basename, NULL);
-    snprintf(buf, sizeof(buf), "pdftoppm -f %d -l %d -r 72 %s %s/%s",
-             pageno, pageno, infile, outdir, basename);
+        /* Quote the file names, so that the shell does not interpret
+         * special characters in them. */
+    snprintf(buf, sizeof(buf), "pdftoppm -f %d -l %d -r 72 ", pageno, pageno);
+    outroot = stringConcatNew(outdir, "/", basename, NULL);
+    qinfile = stringQuoteForShell(infile);
+    qoutroot = stringQuoteForShell(outroot);
+    cmd = NULL;
+    if (qinfile && qoutroot)
+        cmd = stringConcatNew(buf, qinfile, " ", qoutroot, NULL);
     LEPT_FREE(tail);
     LEPT_FREE(basename);
-    callSystemDebug(buf);  /* pdftoppm */
+    LEPT_FREE(outroot);
+    LEPT_FREE(qinfile);
+    LEPT_FREE(qoutroot);
+    if (!cmd)
+        return ERROR_INT("cmd not made", __func__, 1);
+    callSystemDebug(cmd);  /* pdftoppm */
+    LEPT_FREE(cmd);
 
         /* Get the page size */
     sa = getSortedPathnamesInDirectory(outdir, NULL, 0, 0);
