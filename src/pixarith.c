@@ -1515,7 +1515,7 @@ linearScaleRGBVal(l_uint32   sval,
 {
 l_uint32  dval;
 
-    dval = ((l_uint8)(factor * (sval >> 24) + 0.5f) << 24) |
+    dval = ((l_uint32)(l_uint8)(factor * (sval >> 24) + 0.5f) << 24) |
            ((l_uint8)(factor * ((sval >> 16) & 0xff) + 0.5f) << 16) |
            ((l_uint8)(factor * ((sval >> 8) & 0xff) + 0.5f) << 8) |
            (sval & 0xff);
