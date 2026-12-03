@@ -136,7 +136,36 @@ rasteropUniLow(l_uint32  *datad,
                l_int32    dh,
                l_int32    op)
 {
-l_int32  dhangw, dhangh;
+   /* -------------------------------------------------------*
+    *            clip rectangle to dest image
+    * -------------------------------------------------------*
+    *  This is done in pixel units, before scaling by the depth,
+    *  and without adding the location and the size of the
+    *  rectangle, to avoid integer overflow for a rectangle that
+    *  extends far outside the image.
+    * -------------------------------------------------------*/
+    if ((dw <= 0) || (dh <= 0))
+        return;
+
+       /* first, clip horizontally (dx, dw) */
+    if (dx < 0) {
+        dw += dx;  /* reduce dw */
+        dx = 0;
+    }
+    if (dw <= 0 || dx >= dpixw)  /* clipped entirely */
+        return;
+    if (dw > dpixw - dx)  /* rect ovhang dest to right */
+        dw = dpixw - dx;  /* reduce dw */
+
+       /* then, clip vertically (dy, dh) */
+    if (dy < 0) {
+        dh += dy;  /* reduce dh */
+        dy = 0;
+    }
+    if (dh <= 0 || dy >= dpixh)  /* clipped entirely */
+        return;
+    if (dh > dpixh - dy)  /* rect ovhang dest below */
+        dh = dpixh - dy;  /* reduce dh */
 
    /* -------------------------------------------------------*
     *            scale horizontal dimensions by depth
@@ -146,31 +175,6 @@ l_int32  dhangw, dhangh;
         dx *= depth;
         dw *= depth;
     }
-
-   /* -------------------------------------------------------*
-    *            clip rectangle to dest image
-    * -------------------------------------------------------*/
-       /* first, clip horizontally (dx, dw) */
-    if (dx < 0) {
-        dw += dx;  /* reduce dw */
-        dx = 0;
-    }
-    dhangw = dx + dw - dpixw;  /* rect ovhang dest to right */
-    if (dhangw > 0)
-        dw -= dhangw;  /* reduce dw */
-
-       /* then, clip vertically (dy, dh) */
-    if (dy < 0) {
-        dh += dy;  /* reduce dh */
-        dy = 0;
-    }
-    dhangh = dy + dh - dpixh;  /* rect ovhang dest below */
-    if (dhangh > 0)
-        dh -= dhangh;  /* reduce dh */
-
-        /* if clipped entirely, quit */
-    if ((dw <= 0) || (dh <= 0))
-        return;
 
    /* -------------------------------------------------------*
     *       dispatch to aligned or non-aligned blitters
@@ -499,7 +503,71 @@ rasteropLow(l_uint32  *datad,
             l_int32    sx,
             l_int32    sy)
 {
-l_int32  dhangw, shangw, dhangh, shangh;
+l_int64  dx64, dy64, dw64, dh64, sx64, sy64;
+l_int64  dhangw, shangw, dhangh, shangh;
+
+   /* -------------------------------------------------------*
+    *      Clip to max rectangle within both src and dest    *
+    * -------------------------------------------------------*
+    *  This is done in pixel units, before scaling by the    *
+    *  depth, and with 64 bit integers, to avoid integer     *
+    *  overflow for a rectangle that extends far outside     *
+    *  the images.                                           *
+    * -------------------------------------------------------*/
+    dx64 = dx;
+    dy64 = dy;
+    dw64 = dw;
+    dh64 = dh;
+    sx64 = sx;
+    sy64 = sy;
+
+       /* Clip horizontally (sx, dx, dw) */
+    if (dx64 < 0) {
+        sx64 -= dx64;  /* increase sx */
+        dw64 += dx64;  /* reduce dw */
+        dx64 = 0;
+    }
+    if (sx64 < 0) {
+        dx64 -= sx64;  /* increase dx */
+        dw64 += sx64;  /* reduce dw */
+        sx64 = 0;
+    }
+    dhangw = dx64 + dw64 - dpixw;  /* rect ovhang dest to right */
+    if (dhangw > 0)
+        dw64 -= dhangw;  /* reduce dw */
+    shangw = sx64 + dw64 - spixw;   /* rect ovhang src to right */
+    if (shangw > 0)
+        dw64 -= shangw;  /* reduce dw */
+
+       /* Clip vertically (sy, dy, dh) */
+    if (dy64 < 0) {
+        sy64 -= dy64;  /* increase sy */
+        dh64 += dy64;  /* reduce dh */
+        dy64 = 0;
+    }
+    if (sy64 < 0) {
+        dy64 -= sy64;  /* increase dy */
+        dh64 += sy64;  /* reduce dh */
+        sy64 = 0;
+    }
+    dhangh = dy64 + dh64 - dpixh;  /* rect ovhang dest below */
+    if (dhangh > 0)
+        dh64 -= dhangh;  /* reduce dh */
+    shangh = sy64 + dh64 - spixh;  /* rect ovhang src below */
+    if (shangh > 0)
+        dh64 -= shangh;  /* reduce dh */
+
+        /* If clipped entirely, quit */
+    if ((dw64 <= 0) || (dh64 <= 0))
+        return;
+
+        /* The clipped rectangle is within both images */
+    dx = (l_int32)dx64;
+    dy = (l_int32)dy64;
+    dw = (l_int32)dw64;
+    dh = (l_int32)dh64;
+    sx = (l_int32)sx64;
+    sy = (l_int32)sy64;
 
    /* -------------------------------------------------------*
     *            Scale horizontal dimensions by depth        *
@@ -511,49 +579,6 @@ l_int32  dhangw, shangw, dhangh, shangh;
         spixw *= depth;
         sx *= depth;
     }
-
-   /* -------------------------------------------------------*
-    *      Clip to max rectangle within both src and dest    *
-    * -------------------------------------------------------*/
-       /* Clip horizontally (sx, dx, dw) */
-    if (dx < 0) {
-        sx -= dx;  /* increase sx */
-        dw += dx;  /* reduce dw */
-        dx = 0;
-    }
-    if (sx < 0) {
-        dx -= sx;  /* increase dx */
-        dw += sx;  /* reduce dw */
-        sx = 0;
-    }
-    dhangw = dx + dw - dpixw;  /* rect ovhang dest to right */
-    if (dhangw > 0)
-        dw -= dhangw;  /* reduce dw */
-    shangw = sx + dw - spixw;   /* rect ovhang src to right */
-    if (shangw > 0)
-        dw -= shangw;  /* reduce dw */
-
-       /* Clip vertically (sy, dy, dh) */
-    if (dy < 0) {
-        sy -= dy;  /* increase sy */
-        dh += dy;  /* reduce dh */
-        dy = 0;
-    }
-    if (sy < 0) {
-        dy -= sy;  /* increase dy */
-        dh += sy;  /* reduce dh */
-        sy = 0;
-    }
-    dhangh = dy + dh - dpixh;  /* rect ovhang dest below */
-    if (dhangh > 0)
-        dh -= dhangh;  /* reduce dh */
-    shangh = sy + dh - spixh;  /* rect ovhang src below */
-    if (shangh > 0)
-        dh -= shangh;  /* reduce dh */
-
-        /* If clipped entirely, quit */
-    if ((dw <= 0) || (dh <= 0))
-        return;
 
 #if 0
     lept_stderr("dx = %d, dy = %d, dw = %d, dh = %d, sx = %d, sy = %d\n",
@@ -2201,18 +2226,13 @@ l_int32    i, j;
 
 
    /*--------------------------------------------------------*
-    *            Scale horizontal dimensions by depth        *
-    *--------------------------------------------------------*/
-    if (depth != 1) {
-        pixw *= depth;
-        x *= depth;
-        w *= depth;
-    }
-
-
-   /*--------------------------------------------------------*
     *                   Clip horizontally                    *
+    *--------------------------------------------------------*
+    *  This is done in pixel units, before scaling by the     *
+    *  depth, to avoid integer overflow.                      *
     *--------------------------------------------------------*/
+    if (w <= 0)
+        return;
     if (x < 0) {
         w += x;    /* reduce w */
         x = 0;     /* clip to x = 0 */
@@ -2220,8 +2240,18 @@ l_int32    i, j;
     if (x >= pixw || w <= 0)  /* no part of vertical slice is in the image */
         return;
 
-    if (x + w > pixw)
+    if (w > pixw - x)
         w = pixw - x;   /* clip to x + w = pixw */
+
+
+   /*--------------------------------------------------------*
+    *            Scale horizontal dimensions by depth        *
+    *--------------------------------------------------------*/
+    if (depth != 1) {
+        pixw *= depth;
+        x *= depth;
+        w *= depth;
+    }
 
     /*--------------------------------------------------------*
      *                Preliminary calculations                *
@@ -2396,14 +2426,16 @@ l_int64    bitshift;
 l_uint32  *line;
 
         /* clip band if necessary */
+    if (h <= 0)
+        return;
     if (y < 0) {
         h += y;  /* reduce h */
         y = 0;   /* clip to y = 0 */
     }
-    if (h <= 0 || y > pixh)  /* no part of horizontal slice is in the image */
+    if (h <= 0 || y >= pixh)  /* no part of horizontal slice is in the image */
         return;
 
-    if (y + h > pixh)
+    if (h > pixh - y)
         h = pixh - y;   /* clip to y + h = pixh */
 
     bitshift = (l_int64)shift * depth;
