@@ -298,6 +298,7 @@ PIXCMAP     *cmap;
     pixSetSpp(pix, spp);
     if (pixSetColormap(pix, cmap)) {
         pixDestroy(&pix);
+        png_destroy_read_struct(&png_ptr, &info_ptr, &end_info);
         return (PIX *)ERROR_PTR("invalid colormap", __func__, NULL);
     }
 
@@ -1699,6 +1700,7 @@ PIXCMAP     *cmap;
     pixSetSpp(pix, spp);
     if (pixSetColormap(pix, cmap)) {
         pixDestroy(&pix);
+        png_destroy_read_struct(&png_ptr, &info_ptr, &end_info);
         return (PIX *)ERROR_PTR("invalid colormap", __func__, NULL);
     }
 
