@@ -57,7 +57,6 @@
 #include <config_auto.h>
 #endif  /* HAVE_CONFIG_H */
 
-#include <ctype.h>
 #include <string.h>
 #include "allheaders.h"
 
@@ -269,11 +268,21 @@ l_int32   i, j, outsize, in_index, out_index;
 
 /*!
  * \brief   isBase64()
+ *
+ * <pre>
+ * Notes:
+ *      (1) This tests for membership in the base64 set given by
+ *          tablechar64.  Those are the only characters that can be used
+ *          to index the 128 entry table made by genReverseTab64(), so
+ *          this must not use isalnum(), which depends on the locale and
+ *          in many locales accepts bytes above 127.
+ * </pre>
  */
 static l_int32
 isBase64(char  c)
 {
-    return (isalnum(((int)c)) || ((c) == '+') || ((c) == '/')) ? 1 : 0;
+    return ((c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z') ||
+            (c >= '0' && c <= '9') || c == '+' || c == '/') ? 1 : 0;
 }
 
 /*!

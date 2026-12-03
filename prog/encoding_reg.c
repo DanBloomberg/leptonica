@@ -42,9 +42,11 @@
 int main(int    argc,
          char **argv)
 {
+char          buf64[5];
 size_t        nbytes1, nbytes2, nbytes3, nbytes4, nbytes5, nbytes6, fbytes;
 char         *a85a, *a85c, *a85c2;
-l_uint8      *bina, *bina2, *bin85c, *bin85c2;
+l_int32       nbytes64;
+l_uint8      *bina, *bina2, *bin85c, *bin85c2, *bin64;
 PIX          *pix1;
 L_REGPARAMS  *rp;
 
@@ -113,6 +115,22 @@ L_REGPARAMS  *rp;
     regTestCompareValues(rp, 1, bina2 == NULL, 0.0);  /* 5 */
     regTestCompareValues(rp, 0, nbytes2, 0.0);  /* 6 */
     pixDestroy(&pix1);
+
+        /* Test that base64 decoding rejects a character that is not in
+         * the base64 set, '=' or '\n'.  Such a character is otherwise
+         * used to index the 128 entry reverse lookup table, and a byte
+         * above 127 reads outside the table. */
+    buf64[0] = 'A';
+    buf64[1] = (char)0xe9;
+    buf64[2] = 'A';
+    buf64[3] = 'A';
+    buf64[4] = '\0';
+    lept_stderr("******************************************************\n");
+    lept_stderr("* Testing error checking: ignore 'invalid char' error *\n");
+    bin64 = decodeBase64(buf64, 4, &nbytes64);
+    lept_stderr("******************************************************\n");
+    regTestCompareValues(rp, 1, bin64 == NULL, 0.0);  /* 7 */
+    lept_free(bin64);
 
     return regTestCleanup(rp);
 }
