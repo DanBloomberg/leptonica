@@ -681,16 +681,23 @@ fileReplaceBytes(const char  *filein,
                  size_t       newsize,
                  const char  *fileout)
 {
-l_int32   i, index;
+size_t    i, index, dstart;
 size_t    inbytes, outbytes;
 l_uint8  *datain, *dataout;
 
     if (!filein || !fileout)
         return ERROR_INT("filein and fileout not both specified", __func__, 1);
 
-    datain = l_binaryRead(filein, &inbytes);
-    if (start + nbytes > inbytes)
-        L_WARNING("start + nbytes > length(filein) = %zu\n", __func__, inbytes);
+    if (start < 0 || nbytes < 0)
+        return ERROR_INT("start and nbytes must be >= 0", __func__, 1);
+
+    if ((datain = l_binaryRead(filein, &inbytes)) == NULL)
+        return ERROR_INT("datain not read", __func__, 1);
+    if ((size_t)start + (size_t)nbytes > inbytes) {
+        L_ERROR("start + nbytes > length(filein) = %zu\n", __func__, inbytes);
+        LEPT_FREE(datain);
+        return 1;
+    }
 
     if (!newdata) newsize = 0;
     outbytes = inbytes - nbytes + newsize;
@@ -699,13 +706,14 @@ l_uint8  *datain, *dataout;
         return ERROR_INT("calloc fail for dataout", __func__, 1);
     }
 
-    for (i = 0; i < start; i++)
+    dstart = start;
+    for (i = 0; i < dstart; i++)
         dataout[i] = datain[i];
-    for (i = start; i < start + newsize; i++)
-        dataout[i] = newdata[i - start];
-    index = start + nbytes;  /* for datain */
-    start += newsize;  /* for dataout */
-    for (i = start; i < outbytes; i++, index++)
+    for (i = dstart; i < dstart + newsize; i++)
+        dataout[i] = newdata[i - dstart];
+    index = dstart + nbytes;  /* for datain */
+    dstart += newsize;  /* for dataout */
+    for (i = dstart; i < outbytes; i++, index++)
         dataout[i] = datain[index];
     l_binaryWrite(fileout, "w", dataout, outbytes);
 
