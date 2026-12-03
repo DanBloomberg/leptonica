@@ -1242,7 +1242,7 @@ PIX       *pixt;
     if (phratio) {
         na = pixCountPixelsByRow(pixs, NULL);
         numaGetSum(na, &sum);  /* fg pixels */
-        if (pfract) *pfract = sum / (l_float32)(w * h);
+        if (pfract) *pfract = sum / ((l_float32)w * h);
         if (sum != 0.0) {
             uniform = sum * sum / h;   /*  h*(sum / h)^2  */
             sumsq = 0.0;
@@ -1262,7 +1262,7 @@ PIX       *pixt;
         pixt = pixRotateOrth(pixs, 1);
         na = pixCountPixelsByRow(pixt, NULL);
         numaGetSum(na, &sum);
-        if (pfract) *pfract = sum / (l_float32)(w * h);
+        if (pfract) *pfract = sum / ((l_float32)w * h);
         if (sum != 0.0) {
             uniform = sum * sum / w;
             sumsq = 0.0;
