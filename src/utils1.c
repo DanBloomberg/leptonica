@@ -733,6 +733,7 @@ genRandomIntOnInterval(l_int32   start,
                        l_int32   seed,
                        l_int32  *pval)
 {
+l_int64    offset;
 l_float64  range;
 
     if (!pval)
@@ -742,9 +743,10 @@ l_float64  range;
         return ERROR_INT("invalid range", __func__, 1);
 
     if (seed > 0) srand(seed);
-    range = (l_float64)(end - start + 1);
-    *pval = start + (l_int32)((l_float64)range *
-                       ((l_float64)rand() / (l_float64)RAND_MAX));
+    range = (l_float64)((l_int64)end - start + 1);
+    offset = (l_int64)(range * ((l_float64)rand() /
+                                ((l_float64)RAND_MAX + 1.0)));
+    *pval = (l_int32)((l_int64)start + offset);
     return 0;
 }
 
