@@ -195,10 +195,11 @@ AS_IF([test "x$with_libopenjpeg" = xno], [
     AC_DEFINE([HAVE_LIBJP2K], 1, [Define to 1 if you have libopenjp2.])
   ], [
     AC_CHECK_LIB([openjp2], [opj_create_decompress], [:], [libopenjpeg_missing=library])
-    AC_CHECK_HEADERS([openjpeg-2.3/openjpeg.h openjpeg-2.2/openjpeg.h openjpeg-2.1/openjpeg.h openjpeg-2.0/openjpeg.h],
-      [AC_DEFINE_UNQUOTED([LIBJP2K_HEADER], [<$ac_header>], [Path to <openjpeg.h> header file.]) break],
-      [libopenjpeg_missing=headers]
+    libopenjpeg_header=
+    AC_CHECK_HEADERS([openjpeg-2.5/openjpeg.h openjpeg-2.4/openjpeg.h openjpeg-2.3/openjpeg.h openjpeg-2.2/openjpeg.h openjpeg-2.1/openjpeg.h openjpeg-2.0/openjpeg.h],
+      [AC_DEFINE_UNQUOTED([LIBJP2K_HEADER], [<$ac_header>], [Path to <openjpeg.h> header file.]) libopenjpeg_header=$ac_header; break]
     )
+    AS_IF([test "x$libopenjpeg_header" = x], [libopenjpeg_missing=headers])
 
     AS_IF([test "x$libopenjpeg_missing" = x], [
       AC_DEFINE([HAVE_LIBJP2K], 1, [Define to 1 if you have libopenjp2.]) AC_SUBST([LIBJP2K_LIBS], [-lopenjp2])
