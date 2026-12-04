@@ -311,13 +311,13 @@ PIX       *pixd;
             if (color == COLOR_RED)
                 val = ((j * 255) / w) << L_GREEN_SHIFT |
                       ((j * 255) / w) << L_BLUE_SHIFT |
-                      255 << L_RED_SHIFT;
+                      255U << L_RED_SHIFT;
             else if (color == COLOR_GREEN)
-                val = ((j * 255) / w) << L_RED_SHIFT |
+                val = (l_uint32)((j * 255) / w) << L_RED_SHIFT |
                       ((j * 255) / w) << L_BLUE_SHIFT |
                       255 << L_GREEN_SHIFT;
             else
-                val = ((j * 255) / w) << L_RED_SHIFT |
+                val = (l_uint32)((j * 255) / w) << L_RED_SHIFT |
                       ((j * 255) / w) << L_GREEN_SHIFT |
                       255 << L_BLUE_SHIFT;
             line[j] = val;

@@ -1966,7 +1966,7 @@ l_uint32  *tab, *datas, *datad, *lines, *lined;
     val[0] = val0;
     val[1] = val1;
     for (index = 0; index < 4; index++) {
-        tab[index] = (val[(index >> 1) & 1] << 16) | val[index & 1];
+        tab[index] = ((l_uint32)val[(index >> 1) & 1] << 16) | val[index & 1];
     }
 
     datas = pixGetData(pixs);
@@ -2258,7 +2258,7 @@ l_uint32  *tab, *datas, *datad, *lines, *lined;
     val[0] = val0;
     val[1] = val1;
     for (index = 0; index < 256; index++) {
-        tab[index] = (val[(index >> 7) & 1] << 28) |
+        tab[index] = ((l_uint32)val[(index >> 7) & 1] << 28) |
                      (val[(index >> 6) & 1] << 24) |
                      (val[(index >> 5) & 1] << 20) |
                      (val[(index >> 4) & 1] << 16) |
