@@ -355,6 +355,21 @@ file(
   OUTPUT ${CMAKE_CURRENT_BINARY_DIR}/${pkg_conf_name}
   INPUT ${CMAKE_CURRENT_BINARY_DIR}/lept.pc.in)
 
+# A static library exports the targets of the libraries which it needs, so
+# LeptonicaConfig.cmake must find them. A shared library does not.
+set(OPENJPEG_SUPPORT OFF)
+set(LIBWEBP_SUPPORT OFF)
+if(NOT SW_BUILD AND NOT BUILD_SHARED_LIBS)
+  if(ENABLE_OPENJPEG AND OPENJPEG_LIBRARIES)
+    set(OPENJPEG_SUPPORT ON)
+  endif()
+  if(ENABLE_WEBP
+     AND WebP_LIBRARIES
+     AND TARGET WebP::webp)
+    set(LIBWEBP_SUPPORT ON)
+  endif()
+endif()
+
 configure_file(
   ${CMAKE_CURRENT_SOURCE_DIR}/cmake/templates/LeptonicaConfig-version.cmake.in
   ${CMAKE_CURRENT_BINARY_DIR}/LeptonicaConfig-version.cmake @ONLY)
