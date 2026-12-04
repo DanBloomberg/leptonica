@@ -472,8 +472,9 @@ pixFindAreaFraction(PIX        *pixs,
                     l_int32    *tab,
                     l_float32  *pfract)
 {
-l_int32   w, h, sum;
+l_int32   i, w, h, count;
 l_int32  *tab8;
+l_int64   sum;
 
     if (!pfract)
         return ERROR_INT("&fract not defined", __func__, 1);
@@ -486,8 +487,12 @@ l_int32  *tab8;
     else
         tab8 = tab;
     pixGetDimensions(pixs, &w, &h, NULL);
-    pixCountPixels(pixs, &sum, tab8);
-    *pfract = (l_float32)sum / (l_float32)(w * h);
+    sum = 0;  /* sum by row to avoid overflow */
+    for (i = 0; i < h; i++) {
+        pixCountPixelsInRow(pixs, i, &count, tab8);
+        sum += count;
+    }
+    *pfract = (l_float32)sum / ((l_float32)w * h);
 
     if (!tab) LEPT_FREE(tab8);
     return 0;

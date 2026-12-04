@@ -1825,7 +1825,9 @@ l_ok
 pixForegroundFraction(PIX        *pix,
                       l_float32  *pfract)
 {
-l_int32  w, h, count;
+l_int32   i, w, h, count;
+l_int32  *tab8;
+l_int64   sum;
 
     if (!pfract)
         return ERROR_INT("&fract not defined", __func__, 1);
@@ -1833,9 +1835,15 @@ l_int32  w, h, count;
     if (!pix || pixGetDepth(pix) != 1)
         return ERROR_INT("pix not defined or not 1 bpp", __func__, 1);
 
-    pixCountPixels(pix, &count, NULL);
     pixGetDimensions(pix, &w, &h, NULL);
-    *pfract = (l_float32)count / (l_float32)(w * h);
+    tab8 = makePixelSumTab8();
+    sum = 0;  /* sum by row to avoid overflow */
+    for (i = 0; i < h; i++) {
+        pixCountPixelsInRow(pix, i, &count, tab8);
+        sum += count;
+    }
+    LEPT_FREE(tab8);
+    *pfract = (l_float32)sum / ((l_float32)w * h);
     return 0;
 }
 
