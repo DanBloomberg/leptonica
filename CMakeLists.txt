@@ -237,7 +237,7 @@ else()
 
     foreach(flag_ IN LISTS debug_flags)
       string(REGEX REPLACE "[^A-Za-z0-9]" "_" flag_var "${flag_}")
-      check_c_compiler_flag(${flag_} ${flag_var})
+      check_ccxx_compiler_flag(${flag_} ${flag_var})
       if(C_HAS${flag_var})
         set(CMAKE_C_FLAGS_DEBUG "${CMAKE_C_FLAGS_DEBUG} ${flag_}")
       endif()
