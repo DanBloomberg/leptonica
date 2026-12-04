@@ -1884,13 +1884,18 @@ SARRAY  *saout;
 SARRAY *
 getFilenamesInDirectory(const char  *dirname)
 {
-char           *gendir, *realdir, *stat_path;
-size_t          size;
+char           *gendir, *realdir;
 SARRAY         *safiles;
 DIR            *pdir;
 struct dirent  *pdirentry;
-int             dfd, stat_ret;
+int             stat_ret;
 struct stat     st;
+#if HAVE_DIRFD && HAVE_FSTATAT
+int             dfd;
+#else
+char           *stat_path;
+size_t          size;
+#endif
 
     if (!dirname)
         return (SARRAY *)ERROR_PTR("dirname not defined", __func__, NULL);
