@@ -781,7 +781,7 @@ L_KERNEL  *kel;
 
         /* Find the kernel dimensions and origin location. */
     line = sarrayGetString(sa, first, L_NOCOPY);
-    if (sscanf(line, "%d %d", &h, &w) != 2) {
+    if (!line || sscanf(line, "%d %d", &h, &w) != 2) {
         sarrayDestroy(&sa);
         return (L_KERNEL *)ERROR_PTR("error reading h,w", __func__, NULL);
     }
