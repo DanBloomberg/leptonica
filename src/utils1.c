@@ -997,8 +997,7 @@ lept_isPrime(l_uint64   n,
              l_int32   *pis_prime,
              l_uint32  *pfactor)
 {
-l_uint32  div;
-l_uint64  limit, ratio;
+l_uint64  div, limit, ratio;
 
     if (pis_prime) *pis_prime = 0;
     if (pfactor) *pfactor = 0;
@@ -1013,10 +1012,10 @@ l_uint64  limit, ratio;
     }
 
     limit = (l_uint64)sqrt((l_float64)n);
-    for (div = 3; div < limit; div += 2) {
+    for (div = 3; div <= limit; div += 2) {
        ratio = n / div;
        if (ratio * div == n) {
-           if (pfactor) *pfactor = div;
+           if (pfactor) *pfactor = (l_uint32)div;
            return 0;
        }
     }

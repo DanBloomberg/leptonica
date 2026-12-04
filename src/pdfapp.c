@@ -241,7 +241,7 @@ PIXAC     *pixac1 = NULL;
         pix1 = pixacompGetPix(pixac1, 0);
     pixInferResolution(pix1, 11.0, &res);
     pixDestroy(&pix1);
-    if (strcmp(title, "none") == 0)
+    if (title && strcmp(title, "none") == 0)
         title = NULL;
     if (n <= maxsmallset) {
         pixaConvertToPdf(pixa1, res, 1.0, L_DEFAULT_ENCODE, quality,
@@ -354,7 +354,7 @@ PIXAC     *pixac1 = NULL;
         pix1 = pixacompGetPix(pixac1, 0);
     pixInferResolution(pix1, 11.0, &res);
     pixDestroy(&pix1);
-    if (strcmp(title, "none") == 0)
+    if (title && strcmp(title, "none") == 0)
         title = NULL;
     if (n <= maxsmallset) {
         pixaConvertToPdf(pixa1, res, 1.0, L_G4_ENCODE, 0, title, fileout);
@@ -487,7 +487,7 @@ PIXAC     *pixac1 = NULL;
         pix1 = pixacompGetPix(pixac1, 0);
     pixInferResolution(pix1, 11.0, &res);
     pixDestroy(&pix1);
-    if (strcmp(title, "none") == 0)
+    if (title && strcmp(title, "none") == 0)
         title = NULL;
 
     if (n <= maxsmallset) {
@@ -640,7 +640,7 @@ PIXAC     *pixac1 = NULL;
         pix1 = pixacompGetPix(pixac1, 0);
     pixInferResolution(pix1, scalefactor * 11.0, &res);
     pixDestroy(&pix1);
-    if (strcmp(title, "none") == 0)
+    if (title && strcmp(title, "none") == 0)
         title = NULL;
     if (n <= maxsmallset) {
         pixaConvertToPdf(pixa1, res, 1.0, L_DEFAULT_ENCODE, quality,

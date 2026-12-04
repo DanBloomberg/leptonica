@@ -910,6 +910,7 @@ l_int32  i, n, d, maxd, same;
     if (pmaxd) *pmaxd = 0;
     if (!psame)
         return ERROR_INT("psame not defined", __func__, 1);
+    *psame = 0;
     if (!pixa)
         return ERROR_INT("pixa not defined", __func__, 1);
     if ((n = pixaGetCount(pixa)) == 0)
@@ -920,9 +921,9 @@ l_int32  i, n, d, maxd, same;
     for (i = 1; i < n; i++) {
         if (pixaGetPixDimensions(pixa, i, NULL, NULL, &d))
             return ERROR_INT("pix depth not found", __func__, 1);
-        maxd = L_MAX(maxd, d);
-        if (d != maxd)
+        if (d != maxd)  /* differs from all previous ones */
             same = 0;
+        maxd = L_MAX(maxd, d);
     }
     *psame = same;
     if (pmaxd) *pmaxd = maxd;
@@ -967,10 +968,10 @@ l_int32  i, n, w, h, maxw, maxh, same;
     for (i = 1; i < n; i++) {
         if (pixaGetPixDimensions(pixa, i, &w, &h, NULL))
             return ERROR_INT("pix dimensions not found", __func__, 1);
+        if (w != maxw || h != maxh)  /* differs from all previous ones */
+            same = 0;
         maxw = L_MAX(maxw, w);
         maxh = L_MAX(maxh, h);
-        if (w != maxw || h != maxh)
-            same = 0;
     }
     *psame = same;
     if (pmaxw) *pmaxw = maxw;
@@ -2213,9 +2214,9 @@ PIXA    *pixa;
         pixa = pixaaGetPixa(paa, i, L_CLONE);
         pixaVerifyDepth(pixa, &samed, &d);
         pixaDestroy(&pixa);
-        maxd = L_MAX(maxd, d);
-        if (!samed || maxd != d)
+        if (!samed || maxd != d)  /* differs from all previous ones */
             same = 0;
+        maxd = L_MAX(maxd, d);
     }
     *psame = same;
     if (pmaxd) *pmaxd = maxd;
@@ -2265,10 +2266,10 @@ PIXA    *pixa;
         pixa = pixaaGetPixa(paa, i, L_CLONE);
         pixaVerifyDimensions(pixa, &same2, &w, &h);
         pixaDestroy(&pixa);
+        if (!same2 || maxw != w || maxh != h)  /* differs from previous ones */
+            same = 0;
         maxw = L_MAX(maxw, w);
         maxh = L_MAX(maxh, h);
-        if (!same2 || maxw != w || maxh != h)
-            same = 0;
     }
     *psame = same;
     if (pmaxw) *pmaxw = maxw;

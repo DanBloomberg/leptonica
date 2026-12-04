@@ -1339,7 +1339,7 @@ FILE  *fp;
     fprintf(fp, "\nPlot titles:");
     sarrayWriteStream(fp, gplot->plotlabels);
     fprintf(fp, "\nPlot styles:");
-    numaWriteStderr(gplot->plotstyles);
+    numaWriteStream(fp, gplot->plotstyles);
 
     fprintf(fp, "Number of plots: %d\n", gplot->nplots);
     fprintf(fp, "Output file name: %s\n", gplot->outname);

@@ -342,7 +342,8 @@ PIX       *pixc, *pix1, *pix2;
                     {
                     case 8:
                         pixGetPixel(pixd, x + j, y + i, &pixval);
-                        val = (l_int32)(pixval + fract * (255 - 2 * pixval));
+                        val = (l_int32)pixval;  /* signed for 255 - 2 * val */
+                        val = (l_int32)(val + fract * (255 - 2 * val));
                         pixSetPixel(pixd, x + j, y + i, val);
                         break;
                     case 32:
