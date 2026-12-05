@@ -207,5 +207,50 @@ L_REGPARAMS  *rp;
     fpixDestroy(&fpixv);
     fpixDestroy(&fpixrv);
 
+        /* An accumulator that is not the size of the image must not be
+         * used.  Reusing an accumulator built from a different image
+         * read beyond the end of the accumulator raster, and the values
+         * found there went into the returned image. */
+    pixs = pixCreate(60, 40, 8);
+    pix1 = pixCreate(30, 20, 8);
+    for (i = 0; i < 40; i++) {
+        for (j = 0; j < 60; j++) {
+            pixSetPixel(pixs, j, i, (7 * i + 11 * j) % 256);
+            if (i < 20 && j < 30)
+                pixSetPixel(pix1, j, i, (7 * i + 11 * j) % 256);
+        }
+    }
+    pixacc = pixBlockconvAccum(pix1);
+    pix2 = pixBlockconvGray(pixs, pixacc, 3, 5);
+    pix3 = pixBlockconvGray(pixs, NULL, 3, 5);
+    regTestComparePix(rp, pix2, pix3);  /* 18 */
+    pixDestroy(&pix2);
+    pixDestroy(&pix3);
+    pix2 = pixBlockconvGrayTile(pixs, pixacc, 3, 5);
+    pix3 = pixBlockconvGrayTile(pixs, NULL, 3, 5);
+    regTestComparePix(rp, pix2, pix3);  /* 19 */
+    pixDestroy(&pix2);
+    pixDestroy(&pix3);
+    pixDestroy(&pixacc);
+    pixDestroy(&pix1);
+    pixDestroy(&pixs);
+
+    pixs = pixCreate(60, 40, 1);
+    pix1 = pixCreate(30, 20, 1);
+    for (i = 0; i < 40; i++) {
+        for (j = 0; j < 60; j++) {
+            pixSetPixel(pixs, j, i, (7 * i + 11 * j) % 2);
+            if (i < 20 && j < 30)
+                pixSetPixel(pix1, j, i, (7 * i + 11 * j) % 2);
+        }
+    }
+    pixacc = pixBlockconvAccum(pix1);
+    pix2 = pixBlocksum(pixs, pixacc, 4, 4);
+    regTestCompareValues(rp, 1, (pix2 == NULL) ? 1 : 0, 0.0);  /* 20 */
+    pixDestroy(&pix2);
+    pixDestroy(&pixacc);
+    pixDestroy(&pix1);
+    pixDestroy(&pixs);
+
     return regTestCleanup(rp);
 }

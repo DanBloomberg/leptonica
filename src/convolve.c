@@ -194,7 +194,7 @@ PIX     *pixs, *pixd, *pixr, *pixrc, *pixg, *pixgc, *pixb, *pixbc;
  * \brief   pixBlockconvGray()
  *
  * \param[in]    pixs     8 bpp
- * \param[in]    pixacc   pix 32 bpp; can be null
+ * \param[in]    pixacc   pix 32 bpp, with the size of pixs; can be null
  * \param[in]    wc, hc   half width/height of convolution kernel
  * \return  pix 8 bpp, or NULL on error
  *
@@ -237,10 +237,12 @@ PIX       *pixd, *pixt;
         return pixCopy(NULL, pixs);
 
     if (pixacc) {
-        if (pixGetDepth(pixacc) == 32) {
+        if (pixGetDepth(pixacc) == 32 && pixGetWidth(pixacc) == w &&
+            pixGetHeight(pixacc) == h) {
             pixt = pixClone(pixacc);
         } else {
-            L_WARNING("pixacc not 32 bpp; making new one\n", __func__);
+            L_WARNING("pixacc not 32 bpp with the size of pixs; "
+                      "making new one\n", __func__);
             if ((pixt = pixBlockconvAccum(pixs)) == NULL)
                 return (PIX *)ERROR_PTR("pixt not made", __func__, NULL);
         }
@@ -827,7 +829,7 @@ PIXTILING  *pt;
  * \brief   pixBlockconvGrayTile()
  *
  * \param[in]    pixs     8 bpp gray
- * \param[in]    pixacc   32 bpp accum pix
+ * \param[in]    pixacc   32 bpp accum pix, with the size of pixs
  * \param[in]    wc, hc   half width/height of convolution kernel
  * \return  pixd, or NULL on error
  *
@@ -876,10 +878,12 @@ PIX       *pixt, *pixd;
     hd = h - 2 * hc;
 
     if (pixacc) {
-        if (pixGetDepth(pixacc) == 32) {
+        if (pixGetDepth(pixacc) == 32 && pixGetWidth(pixacc) == w &&
+            pixGetHeight(pixacc) == h) {
             pixt = pixClone(pixacc);
         } else {
-            L_WARNING("pixacc not 32 bpp; making new one\n", __func__);
+            L_WARNING("pixacc not 32 bpp with the size of pixs; "
+                      "making new one\n", __func__);
             if ((pixt = pixBlockconvAccum(pixs)) == NULL)
                 return (PIX *)ERROR_PTR("pixt not made", __func__, NULL);
         }
@@ -1406,7 +1410,7 @@ DPIX       *dpix;
  * \brief   pixBlockrank()
  *
  * \param[in]    pixs     1 bpp
- * \param[in]    pixacc   pix [optional] 32 bpp
+ * \param[in]    pixacc   pix [optional] 32 bpp, with the size of pixs
  * \param[in]    wc, hc   half width/height of block sum/rank kernel
  * \param[in]    rank     between 0.0 and 1.0; 0.5 is median filter
  * \return  pixd 1 bpp
@@ -1483,7 +1487,7 @@ PIX     *pixt, *pixd;
  * \brief   pixBlocksum()
  *
  * \param[in]    pixs     1 bpp
- * \param[in]    pixacc   pix [optional] 32 bpp
+ * \param[in]    pixacc   pix [optional] 32 bpp, with the size of pixs
  * \param[in]    wc, hc   half width/height of block sum/rank kernel
  * \return  pixd 8 bpp
  *
@@ -1540,6 +1544,9 @@ PIX       *pixt, *pixd;
     if (pixacc) {
         if (pixGetDepth(pixacc) != 32)
             return (PIX *)ERROR_PTR("pixacc not 32 bpp", __func__, NULL);
+        if (pixGetWidth(pixacc) != w || pixGetHeight(pixacc) != h)
+            return (PIX *)ERROR_PTR("pixacc not the size of pixs",
+                                    __func__, NULL);
         pixt = pixClone(pixacc);
     } else {
         if ((pixt = pixBlockconvAccum(pixs)) == NULL)
