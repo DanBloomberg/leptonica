@@ -111,8 +111,9 @@
  *           l_int32    lept_rmfile()
  *           l_int32    lept_cp()
  *
- *       Special debug/test function for calling 'system'
+ *       Special debug/test functions for calling 'system'
  *           l_int32    callSystemDebug()
+ *           char      *stringQuoteForShell()
  *
  *       General file name operations
  *           l_int32    splitPathAtDirectory()
@@ -2679,7 +2680,7 @@ l_int32  ret;
 
 
 /*--------------------------------------------------------------------*
- *          Special debug/test function for calling 'system'          *
+ *          Special debug/test functions for calling 'system'         *
  *--------------------------------------------------------------------*/
 #if defined(__APPLE__)
   #include "TargetConditionals.h"
@@ -2729,6 +2730,84 @@ l_int32  ret;
 #endif /* __APPLE__ */
 
    return ret;
+}
+
+
+/*!
+ * \brief   stringQuoteForShell()
+ *
+ * \param[in]    str    string to be used as one argument of a command
+ * \return  quoted string, or NULL on error
+ *
+ * <pre>
+ * Notes:
+ *      (1) Use this for each file name or other string that is not
+ *          a constant, when composing a command for callSystemDebug().
+ *          Without quoting, the shell interprets characters such as
+ *          space, ';', '&', '|', '$' and '`' in the string, which allows
+ *          the execution of arbitrary commands.
+ *      (2) On unix, the string is put in single quotes, and each single
+ *          quote in the string is replaced by '\''.
+ *      (3) On Windows, the string is put in double quotes.  There is no
+ *          safe way to quote a double quote, '%', newline or carriage
+ *          return for cmd.exe, so strings with these characters are
+ *          rejected.  Backslashes at the end are doubled, because
+ *          otherwise the last one would escape the closing quote.
+ * </pre>
+ */
+char *
+stringQuoteForShell(const char  *str)
+{
+char   *dest;
+size_t  i, j, len, nextra;
+
+    if (!str)
+        return (char *)ERROR_PTR("str not defined", __func__, NULL);
+    len = strlen(str);
+
+#ifdef _WIN32
+
+    if (strpbrk(str, "\"%\r\n") != NULL)
+        return (char *)ERROR_PTR("str has chars that cannot be quoted",
+                                 __func__, NULL);
+    for (nextra = 0; nextra < len; nextra++) {  /* trailing backslashes */
+        if (str[len - 1 - nextra] != '\\')
+            break;
+    }
+    if ((dest = (char *)LEPT_CALLOC(len + nextra + 3, sizeof(char))) == NULL)
+        return (char *)ERROR_PTR("dest not made", __func__, NULL);
+    j = 0;
+    dest[j++] = '"';
+    for (i = 0; i < len; i++)
+        dest[j++] = str[i];
+    for (i = 0; i < nextra; i++)
+        dest[j++] = '\\';
+    dest[j++] = '"';
+
+#else  /* unix */
+
+    nextra = 0;
+    for (i = 0; i < len; i++) {
+        if (str[i] == '\'')
+            nextra += 3;
+    }
+    if ((dest = (char *)LEPT_CALLOC(len + nextra + 3, sizeof(char))) == NULL)
+        return (char *)ERROR_PTR("dest not made", __func__, NULL);
+    j = 0;
+    dest[j++] = '\'';
+    for (i = 0; i < len; i++) {
+        if (str[i] == '\'') {  /* end quote, escaped quote, begin quote */
+            dest[j++] = '\'';
+            dest[j++] = '\\';
+            dest[j++] = '\'';
+        }
+        dest[j++] = str[i];
+    }
+    dest[j++] = '\'';
+
+#endif  /* _WIN32 */
+
+    return dest;
 }
 
 

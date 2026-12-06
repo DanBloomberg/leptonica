@@ -38,6 +38,9 @@
  *        l_int32     l_pdfRenderUnscaledFile()
  *        l_int32     l_pdfRenderUnscaledFiles()
  *
+ *   Static helper
+ *        static char  *genRenderCommand()
+ *
  *   The first set does scaled rendering of full page images at a
  *   specified resolution between 50 and 300 ppi.  It is used by
  *   programs such as cleanpdf, compresspdf and croppdf.
@@ -106,6 +109,9 @@
 /* --------------------------------------------*/
 #if  USE_PDFIO   /* defined in environ.h */
 /* --------------------------------------------*/
+
+static char *genRenderCommand(const char *prog, const char *fname,
+                              const char *imagedir);
 
 /*-----------------------------------------------------------------*
  *       Rendering pdf page files with scaling to page size        *
@@ -178,8 +184,8 @@ l_pdfRenderFiles(const char  *dir,
                  l_int32      res,
                  SARRAY     **psaout)
 {
-char     buf[256];
-char    *imagedir, *firstfile, *fname, *basename, *tail;
+char     buf[64];
+char    *imagedir, *firstfile, *fname, *cmd;
 l_int32  i, nfiles, render_res;
 SARRAY  *sa;
 
@@ -245,14 +251,14 @@ SARRAY  *sa;
          *  pdftoppm -r res fname outroot    */
     for (i = 0; i < nfiles; i++) {
         fname = sarrayGetString(sa, i, L_NOCOPY);
-        splitPathAtDirectory(fname, NULL, &tail);
-        splitPathAtExtension(tail, &basename, NULL);
-        snprintf(buf, sizeof(buf), "pdftoppm -r %d %s %s/%s",
-                 render_res, fname, imagedir, basename);
-        LEPT_FREE(tail);
-        LEPT_FREE(basename);
-        lept_stderr("%s\n", buf);
-        callSystemDebug(buf);   /* pdftoppm */
+        snprintf(buf, sizeof(buf), "pdftoppm -r %d", render_res);
+        if ((cmd = genRenderCommand(buf, fname, imagedir)) == NULL) {
+            L_ERROR("command not made for %s\n", __func__, fname);
+            continue;
+        }
+        lept_stderr("%s\n", cmd);
+        callSystemDebug(cmd);   /* pdftoppm */
+        LEPT_FREE(cmd);
     }
     sarrayDestroy(&sa);
 
@@ -327,8 +333,7 @@ l_pdfRenderUnscaledFiles(const char  *dir,
                          SARRAY      *sain,
                          SARRAY     **psaout)
 {
-char     buf[256];
-char    *imagedir, *fname, *basename, *tail;
+char    *imagedir, *fname, *cmd;
 l_int32  i, nfiles;
 SARRAY  *sa;
 
@@ -364,14 +369,14 @@ SARRAY  *sa;
         /* Rasterize: pdfimages -all fname outroot   */
     for (i = 0; i < nfiles; i++) {
         fname = sarrayGetString(sa, i, L_NOCOPY);
-        splitPathAtDirectory(fname, NULL, &tail);
-        splitPathAtExtension(tail, &basename, NULL);
-        snprintf(buf, sizeof(buf), "pdfimages -all %s %s/%s",
-                 fname, imagedir, basename);
-        LEPT_FREE(tail);
-        LEPT_FREE(basename);
-        lept_stderr("%s\n", buf);
-        callSystemDebug(buf);   /* pdfimages */
+        if ((cmd = genRenderCommand("pdfimages -all", fname,
+                                    imagedir)) == NULL) {
+            L_ERROR("command not made for %s\n", __func__, fname);
+            continue;
+        }
+        lept_stderr("%s\n", cmd);
+        callSystemDebug(cmd);   /* pdfimages */
+        LEPT_FREE(cmd);
     }
     sarrayDestroy(&sa);
 
@@ -379,6 +384,56 @@ SARRAY  *sa;
     *psaout = getSortedPathnamesInDirectory(imagedir, NULL, 0, 0);
     LEPT_FREE(imagedir);
     return 0;
+}
+
+
+/*-----------------------------------------------------------------*
+ *                          Static helper                          *
+ *-----------------------------------------------------------------*/
+/*!
+ * \brief   genRenderCommand()
+ *
+ * \param[in]    prog        name of the renderer and its options
+ * \param[in]    fname       input pdf file
+ * \param[in]    imagedir    directory for the rendered images
+ * \return  command string, or NULL on error
+ *
+ * <pre>
+ * Notes:
+ *      (1) This makes the command
+ *              prog fname imagedir/basename
+ *          where basename is %fname without directory and extension.
+ *      (2) The name of the pdf file and the root name of the images
+ *          are quoted, so that the shell does not interpret special
+ *          characters in the file name.
+ * </pre>
+ */
+static char *
+genRenderCommand(const char  *prog,
+                 const char  *fname,
+                 const char  *imagedir)
+{
+char  *tail, *basename, *outroot, *qfname, *qoutroot, *cmd;
+
+    if (!prog || !fname || !imagedir)
+        return (char *)ERROR_PTR("input not defined", __func__, NULL);
+
+    splitPathAtDirectory(fname, NULL, &tail);
+    splitPathAtExtension(tail, &basename, NULL);
+    outroot = stringConcatNew(imagedir, "/", basename, NULL);
+    qfname = stringQuoteForShell(fname);
+    qoutroot = stringQuoteForShell(outroot);
+    cmd = NULL;
+    if (qfname && qoutroot)
+        cmd = stringConcatNew(prog, " ", qfname, " ", qoutroot, NULL);
+    LEPT_FREE(tail);
+    LEPT_FREE(basename);
+    LEPT_FREE(outroot);
+    LEPT_FREE(qfname);
+    LEPT_FREE(qoutroot);
+    if (!cmd)
+        return (char *)ERROR_PTR("cmd not made", __func__, NULL);
+    return cmd;
 }
 
 
