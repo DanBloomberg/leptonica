@@ -1991,7 +1991,7 @@ char      fname[L_BUF_SIZE];
 char     *linestr;
 l_uint8  *data;
 l_int32   nsa, i, w, h, cellw, cellh, x, y, iclass, ipage;
-l_int32   npages, nclass, ncomp, ninit;
+l_int32   npages, nclass, ncomp, ninit, nread;
 size_t    size;
 JBDATA   *jbdata;
 NUMA     *naclass, *napage;
@@ -2018,6 +2018,12 @@ SARRAY   *sa;
         return (JBDATA *)ERROR_PTR("sa not made", __func__, NULL);
     }
     nsa = sarrayGetCount(sa);   /* number of cc + 6 */
+    if (nsa < 6) {
+        pixDestroy(&pixs);
+        LEPT_FREE(data);
+        sarrayDestroy(&sa);
+        return (JBDATA *)ERROR_PTR("jb data file too short", __func__, NULL);
+    }
     linestr = sarrayGetString(sa, 0, L_NOCOPY);
     if (strcmp(linestr, "jb data file") != 0) {
         pixDestroy(&pixs);
@@ -2025,16 +2031,24 @@ SARRAY   *sa;
         sarrayDestroy(&sa);
         return (JBDATA *)ERROR_PTR("invalid jb data file", __func__, NULL);
     }
+    nread = 0;
     linestr = sarrayGetString(sa, 1, L_NOCOPY);
-    sscanf(linestr, "num pages = %d", &npages);
+    nread += sscanf(linestr, "num pages = %d", &npages);
     linestr = sarrayGetString(sa, 2, L_NOCOPY);
-    sscanf(linestr, "page size: w = %d, h = %d", &w, &h);
+    nread += sscanf(linestr, "page size: w = %d, h = %d", &w, &h);
     linestr = sarrayGetString(sa, 3, L_NOCOPY);
-    sscanf(linestr, "num components = %d", &ncomp);
+    nread += sscanf(linestr, "num components = %d", &ncomp);
     linestr = sarrayGetString(sa, 4, L_NOCOPY);
-    sscanf(linestr, "num classes = %d\n", &nclass);
+    nread += sscanf(linestr, "num classes = %d\n", &nclass);
     linestr = sarrayGetString(sa, 5, L_NOCOPY);
-    sscanf(linestr, "template lattice size: w = %d, h = %d\n", &cellw, &cellh);
+    nread += sscanf(linestr, "template lattice size: w = %d, h = %d\n",
+                    &cellw, &cellh);
+    if (nread != 7) {
+        pixDestroy(&pixs);
+        LEPT_FREE(data);
+        sarrayDestroy(&sa);
+        return (JBDATA *)ERROR_PTR("invalid jb data header", __func__, NULL);
+    }
 
 #if 1
     lept_stderr("num pages = %d\n", npages);
@@ -2054,7 +2068,15 @@ SARRAY   *sa;
     ptaul = ptaCreate(ninit);
     for (i = 6; i < nsa; i++) {
         linestr = sarrayGetString(sa, i, L_NOCOPY);
-        sscanf(linestr, "%d %d %d %d\n", &ipage, &iclass, &x, &y);
+        if (sscanf(linestr, "%d %d %d %d\n", &ipage, &iclass, &x, &y) != 4) {
+            pixDestroy(&pixs);
+            LEPT_FREE(data);
+            sarrayDestroy(&sa);
+            numaDestroy(&naclass);
+            numaDestroy(&napage);
+            ptaDestroy(&ptaul);
+            return (JBDATA *)ERROR_PTR("invalid jb data line", __func__, NULL);
+        }
         numaAddNumber(napage, ipage);
         numaAddNumber(naclass, iclass);
         ptaAddPt(ptaul, x, y);
