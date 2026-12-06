@@ -255,6 +255,18 @@ AC_CHECK_FUNCS([fmemopen])
 AC_CHECK_FUNC([fstatat])
 AC_CHECK_FUNC([dirfd])
 
+# A program which uses a static Leptonica library must also be linked with
+# the libraries which Leptonica uses. pkg-config only gives private libraries
+# with the option --static, so they are not private in a static only build.
+lept_pc_libs="$ZLIB_LIBS $LIBPNG_LIBS $JPEG_LIBS $LIBJP2K_LIBS $GIFLIB_LIBS $LIBTIFF_LIBS $LIBWEBP_LIBS $LIBWEBPMUX_LIBS $LIBM"
+AS_IF([test "x$enable_shared" = xno], [
+  AC_SUBST([LEPT_PC_LIBS], [$lept_pc_libs])
+  AC_SUBST([LEPT_PC_LIBS_PRIVATE], [])
+], [
+  AC_SUBST([LEPT_PC_LIBS], [])
+  AC_SUBST([LEPT_PC_LIBS_PRIVATE], [$lept_pc_libs])
+])
+
 # Configuration files
 AC_CONFIG_FILES([Makefile src/endianness.h src/Makefile prog/Makefile lept.pc])
 
