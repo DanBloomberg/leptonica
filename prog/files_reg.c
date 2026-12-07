@@ -31,6 +31,10 @@
  *
  *    Some of these only work properly on unix because they explicitly
  *    use "/tmp" for string compares.
+ *
+ *    Only pathnames in "/tmp/lept" are rewritten to use the root temp
+ *    directory (which is not "/tmp" if TMPDIR is set).  On Windows,
+ *    all pathnames in "/tmp" are rewritten.
  */
 
 #ifdef HAVE_CONFIG_H
@@ -56,6 +60,7 @@ void TestGenPathname(L_REGPARAMS *rp, const char *dir, const char *fname,
 l_int32 main(int    argc,
              char **argv)
 {
+char          dirname[512], buf[600];
 l_int32       exists;
 L_REGPARAMS  *rp;
 
@@ -94,13 +99,14 @@ L_REGPARAMS  *rp;
     lept_stderr("\n ===================================================\n");
     lept_stderr(" ======= Test lept_rmdir() and lept_mkdir()) =======\n");
     lept_stderr(" ===================================================\n");
+    makeTempDirname(dirname, sizeof(dirname), "junkfiles");
     lept_rmdir("junkfiles");
-    lept_direxists("/tmp/junkfiles", &exists);
+    lept_direxists(dirname, &exists);
     if (rp->display) lept_stderr("directory removed?: %d\n", !exists);
     regTestCompareValues(rp, 0, exists, 0.0);  /* 17 */
 
     lept_mkdir("junkfiles");
-    lept_direxists("/tmp/junkfiles", &exists);
+    lept_direxists(dirname, &exists);
     if (rp->display) lept_stderr("directory made?: %d\n", exists);
     regTestCompareValues(rp, 1, exists, 0.0);  /* 18 */
 
@@ -119,15 +125,27 @@ L_REGPARAMS  *rp;
     TestGenPathname(rp, "what", "abc", "what/abc");  /* 36 */
     TestGenPathname(rp, NULL, "abc/def", "abc/def");  /* 37 */
     TestGenPathname(rp, "", "abc/def", "abc/def");  /* 38 */
-#ifndef _WIN32   /* unix only */
-    if (getenv("TMPDIR") == NULL) {
-        TestGenPathname(rp, "/tmp", NULL, "/tmp");  /* 39 */
-        TestGenPathname(rp, "/tmp/", NULL, "/tmp");  /* 40 */
-        TestGenPathname(rp, "/tmp/junk", NULL, "/tmp/junk");  /* 41 */
-        TestGenPathname(rp, "/tmp/junk/abc", NULL, "/tmp/junk/abc");  /* 42 */
-        TestGenPathname(rp, "/tmp/junk/", NULL, "/tmp/junk");  /* 43 */
-        TestGenPathname(rp, "/tmp/junk", "abc", "/tmp/junk/abc");  /* 44 */
-    }
+#ifndef _WIN32   /* unix only: no rewrite outside of /tmp/lept */
+    TestGenPathname(rp, "/tmp", NULL, "/tmp");  /* 39 */
+    TestGenPathname(rp, "/tmp/", NULL, "/tmp");  /* 40 */
+    TestGenPathname(rp, "/tmp/junk", NULL, "/tmp/junk");  /* 41 */
+    TestGenPathname(rp, "/tmp/junk/abc", NULL, "/tmp/junk/abc");  /* 42 */
+    TestGenPathname(rp, "/tmp/junk/", NULL, "/tmp/junk");  /* 43 */
+    TestGenPathname(rp, "/tmp/junk", "abc", "/tmp/junk/abc");  /* 44 */
+    TestGenPathname(rp, "/tmp/leptjunk", NULL, "/tmp/leptjunk");  /* 45 */
+#endif  /* !_WIN32 */
+
+        /* Pathnames in /tmp/lept use the root temp directory */
+    makeTempDirname(dirname, sizeof(dirname), "lept");
+    TestGenPathname(rp, "/tmp/lept", NULL, dirname);  /* 46 */
+    TestGenPathname(rp, "/tmp/lept/", NULL, dirname);  /* 47 */
+    makeTempDirname(dirname, sizeof(dirname), "lept/junk");
+    TestGenPathname(rp, "/tmp/lept/junk", NULL, dirname);  /* 48 */
+    snprintf(buf, sizeof(buf), "%s/abc", dirname);
+    TestGenPathname(rp, "/tmp/lept/junk", "abc", buf);  /* 49 */
+    TestGenPathname(rp, "/tmp/lept/junk/abc", NULL, buf);  /* 50 */
+#ifndef _WIN32   /* unix only: a rewritten pathname is not rewritten again */
+    TestGenPathname(rp, buf, NULL, buf);  /* 51 */
 #endif  /* !_WIN32 */
 
     return regTestCleanup(rp);

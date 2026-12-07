@@ -1383,11 +1383,11 @@ PIX       *pix1, *pix2, *pix3;
     }
 
     if (debug) {
-        lept_rmdir("masknear");  /* erase previous images */
-        lept_mkdir("masknear");
-        pixWriteDebug("/tmp/masknear/input.png", pix1, IFF_PNG);
-        pixWriteDebug("/tmp/masknear/adjusted.png", pix2, IFF_PNG);
-        pixWriteDebug("/tmp/masknear/outerfive.png", pix3, IFF_PNG);
+        lept_rmdir("lept/masknear");  /* erase previous images */
+        lept_mkdir("lept/masknear");
+        pixWriteDebug("/tmp/lept/masknear/input.png", pix1, IFF_PNG);
+        pixWriteDebug("/tmp/lept/masknear/adjusted.png", pix2, IFF_PNG);
+        pixWriteDebug("/tmp/lept/masknear/outerfive.png", pix3, IFF_PNG);
         lept_stderr("Input box; with adjusted sides; clipped\n");
         boxPrintStreamInfo(stderr, box);
         boxPrintStreamInfo(stderr, box1);

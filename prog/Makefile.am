@@ -132,6 +132,10 @@ TESTS = $(AUTO_REG_PROGS)
 TESTS_ENVIRONMENT = $(srcdir)/reg_wrapper.sh
 EXTRA_DIST = reg_wrapper.sh
 
+# Each test has its own temp directory; see reg_wrapper.sh.
+clean-local:
+	rm -rf *_reg.tmp
+
 dwamorph1_reg_SOURCES = dwamorph1_reg.c dwalinear.3.c dwalinearlow.3.c
 dwamorph2_reg_SOURCES = dwamorph2_reg.c dwalinear.3.c dwalinearlow.3.c
 

@@ -2342,7 +2342,7 @@ l_ok
 pixacompWriteFiles(PIXAC       *pixac,
                    const char  *subdir)
 {
-char     buf[128];
+char     dir[512], buf[600];
 l_int32  i, n;
 PIXC    *pixc;
 
@@ -2351,11 +2351,13 @@ PIXC    *pixc;
 
     if (lept_mkdir(subdir) > 0)
         return ERROR_INT("invalid subdir", __func__, 1);
+    if (makeTempDirname(dir, sizeof(dir), subdir))
+        return ERROR_INT("dir not made", __func__, 1);
 
     n = pixacompGetCount(pixac);
     for (i = 0; i < n; i++) {
         pixc = pixacompGetPixcomp(pixac, i, L_NOCOPY);
-        snprintf(buf, sizeof(buf), "/tmp/%s/%03d", subdir, i);
+        snprintf(buf, sizeof(buf), "%s/%03d", dir, i);
         pixcompWriteFile(buf, pixc);
     }
     return 0;

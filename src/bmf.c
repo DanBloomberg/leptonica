@@ -598,8 +598,8 @@ NUMA     *na;
 
         /* Grab the character images and baseline data */
 #if DEBUG_BASELINE
-    lept_rmdir("baseline");
-    lept_mkdir("baseline");
+    lept_rmdir("lept/baseline");
+    lept_mkdir("lept/baseline");
 #endif  /* DEBUG_BASELINE */
     tab = makePixelSumTab8();
     pixa = pixaCreate(95);
@@ -616,11 +616,11 @@ NUMA     *na;
         pixRenderLine(pix1, 0, yval, pixGetWidth(pix1), yval, 1,
                       L_FLIP_PIXELS);
         if (i == 0 )
-            pixWriteDebug("/tmp/baseline/row0.png", pix1, IFF_PNG);
+            pixWriteDebug("/tmp/lept/baseline/row0.png", pix1, IFF_PNG);
         else if (i == 1)
-            pixWriteDebug("/tmp/baseline/row1.png", pix1, IFF_PNG);
+            pixWriteDebug("/tmp/lept/baseline/row1.png", pix1, IFF_PNG);
         else
-            pixWriteDebug("/tmp/baseline/row2.png", pix1, IFF_PNG);
+            pixWriteDebug("/tmp/lept/baseline/row2.png", pix1, IFF_PNG);
         pixDestroy(&pix1);
 #endif  /* DEBUG_BASELINE */
 
