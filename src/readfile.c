@@ -1040,11 +1040,15 @@ PIX     *pix;
 
     case IFF_JP2:
         ret = readHeaderMemJp2k(data, size, &w, &h, &bps, &spp, NULL);
+        if (ret)
+            return ERROR_INT( "jp2k: no header info returned", __func__, 1);
         break;
 
     case IFF_WEBP:
         bps = 8;
         ret = readHeaderMemWebP(data, size, &w, &h, &spp);
+        if (ret)
+            return ERROR_INT( "webp: no header info returned", __func__, 1);
         break;
 
     case IFF_PS:

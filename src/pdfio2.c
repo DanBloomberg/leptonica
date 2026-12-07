@@ -1790,10 +1790,11 @@ SARRAY  *sa;
     }
     sarrayAddString(sa, buf, L_COPY);
     if (lpd->title) {
-        char *hexstr;
+        char *hexstr, *titlestr;
         if ((hexstr = generateEscapeString(lpd->title)) != NULL) {
-            snprintf(buf, sizeof(buf), "/Title %s\n", hexstr);
-            sarrayAddString(sa, buf, L_COPY);
+                /* The hex string can be longer than buf */
+            titlestr = stringConcatNew("/Title ", hexstr, "\n", NULL);
+            sarrayAddString(sa, titlestr, L_INSERT);
         } else {
             L_ERROR("title string is not ascii\n", __func__);
         }
@@ -1848,7 +1849,7 @@ l_int32  i, nchar, buflen;
         return (char *)ERROR_PTR("str not defined", __func__, NULL);
     nchar = strlen(str);
     for (i = 0; i < nchar; i++) {
-        if (str[i] < 0)
+        if ((l_uint8)str[i] >= 0x80)  /* char can be signed or unsigned */
             return (char *)ERROR_PTR("str not all ascii", __func__, NULL);
     }
 

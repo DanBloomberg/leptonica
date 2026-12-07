@@ -1450,13 +1450,16 @@ TIFF    *tif;
         tiffGetCount(fp, &npages);
         L_INFO(" Tiff: %d pages\n", __func__, npages);
     } else {
+        fclose(fp);
         return (PIXA *)ERROR_PTR_1("file is not tiff",
                                    filename, __func__, NULL);
     }
 
-    if ((tif = fopenTiff(fp, "r")) == NULL)
+    if ((tif = fopenTiff(fp, "r")) == NULL) {
+        fclose(fp);
         return (PIXA *)ERROR_PTR_1("tif not opened",
                                    filename, __func__, NULL);
+    }
 
     pixa = pixaCreate(npages);
     pix = NULL;
