@@ -124,6 +124,9 @@
  *       Special file name operations
  *           l_int32    convertSepCharsInPath()
  *           char      *genPathname()
+ *           l_ok       setLeptTempDir()
+ *           static l_int32  getTempRoot()
+ *           static l_int32  isTempPath()
  *           l_int32    makeTempDirname()
  *           l_int32    modifyTrailingSlash()
  *           char      *l_makeTempFilename()
@@ -135,11 +138,27 @@
  *  This is important:
  *  (1) With the exception of splitPathAtDirectory(), splitPathAtExtension()
   *     and genPathname(), all input pathnames must have unix separators.
- *  (2) On macOS, iOS and Windows, for read or write to "/tmp/..."
- *      the filename is rewritten to use the OS specific temp directory:
- *         /tmp  ==>   [Temp]/...
+ *  (2) The library writes its temp files below a root temp directory
+ *      [Temp].  This is the first of these which is defined:
+ *         * the directory set by the application with setLeptTempDir()
+ *         * the environment variable TMPDIR (not on Windows)
+ *         * the OS specific temp directory: GetTempPath() on Windows
+ *           (which uses TMP and TEMP), confstr() on macOS and iOS
+ *         * /tmp
+ *      A temp file is named in the canonical form "/tmp/lept/...",
+ *      and for read or write that filename is rewritten:
+ *         /tmp/lept/...  ==>   [Temp]/lept/...
+ *      Only pathnames in "/tmp/lept" are rewritten.  All other pathnames,
+ *      such as "/tmp/myfile.png", are used as they are given.
+ *      The exception is Windows, where there is no "/tmp" and every
+ *      pathname in "/tmp" is rewritten:
+ *         /tmp/...  ==>   [Temp]/...
  *  (3) This filename rewrite, along with the conversion from unix
- *      to OS specific pathnames, happens in genPathname().
+ *      to OS specific pathnames, happens in genPathname().  The functions
+ *      which take a subdirectory of the temp directory, such as
+ *      lept_mkdir() and makeTempDirname(), use [Temp] directly.
+ *      Consequently, to be found on all platforms, temp files must be
+ *      in a subdirectory of "/tmp/lept".
  *  (4) Use fopenReadStream() and fopenWriteStream() to open files,
  *      because these use genPathname() to find the platform-dependent
  *      filenames.  Likewise for l_binaryRead() and l_binaryWrite().
@@ -155,18 +174,23 @@
  *      files to default places, both for generating debugging output
  *      and for supporting regression tests.  Applications also need
  *      this ability for debugging.
- *  (8) Why do the pathname rewrite on macOS, iOS and Windows?
+ *  (8) Why do the pathname rewrite?
  *      The goal is to have the library, and programs using the library,
  *      run on multiple platforms without changes.  The location of
  *      temporary files depends on the platform as well as the user's
  *      configuration.  Temp files on some operating systems are in some
- *      directory not known a priori.  To make everything work seamlessly on
- *      any OS, every time you open a file for reading or writing,
- *      use a special function such as fopenReadStream() or
- *      fopenWriteStream(); these call genPathname() to ensure that
- *      if it is a temp file, the correct path is used.  To indicate
- *      that this is a temp file, the application is written with the
- *      root directory of the path in a canonical form: "/tmp".
+ *      directory not known a priori, and an application which runs in
+ *      a sandbox may not be allowed to write to "/tmp".  To make
+ *      everything work seamlessly on any OS, every time you open a file
+ *      for reading or writing, use a special function such as
+ *      fopenReadStream() or fopenWriteStream(); these call genPathname()
+ *      to ensure that if it is a temp file, the correct path is used.
+ *      To indicate that this is a temp file, the application is written
+ *      with the root directory of the path in a canonical form:
+ *      "/tmp/lept".
+ *      Why not rewrite all of "/tmp"?  Because "/tmp" is a real directory
+ *      on most systems, and a file which the user has put there would
+ *      not be found if its pathname were rewritten.
  *  (9) Why is it that multi-platform directory functions like lept_mkdir()
  *      and lept_rmdir(), as well as associated file functions like
  *      lept_rm(), lept_mv() and lept_cp(), only work in the temp dir?
@@ -210,10 +234,23 @@
 #include <stddef.h>
 #include "allheaders.h"
 
-#if defined(__APPLE__) || defined(_WIN32)
-/* Rewrite paths starting with /tmp for macOS, iOS and Windows. */
-#define REWRITE_TMP
-#endif
+    /* Canonical directory for temp files.  Pathnames in this directory
+     * are rewritten to use the root temp directory; see genPathname().
+     * Windows has no /tmp, so every pathname in /tmp is rewritten there. */
+#ifdef _WIN32
+static const char  TempPathPrefix[] = "/tmp";
+#else
+static const char  TempPathPrefix[] = "/tmp/lept";
+#endif  /* _WIN32 */
+
+    /* Max size of the pathname of the root temp directory */
+#define  L_TEMP_ROOT_SIZE  512
+
+    /* Root temp directory set by setLeptTempDir(); empty if not set */
+static char  LeptTempDir[L_TEMP_ROOT_SIZE] = "";
+
+static l_int32 getTempRoot(char *root, size_t size);
+static l_int32 isTempPath(const char *path);
 
 /*--------------------------------------------------------------------*
  *                       Safe string operations                       *
@@ -1897,6 +1934,12 @@ FILE   *fp;
     LEPT_FREE(fname);
     if (fp) return fp;
 
+#ifdef _WIN32
+        /* On Windows, every pathname in /tmp is rewritten.  If the file
+         * wasn't found in the temp directory, try the name as given. */
+    if ((fp = fopen(filename, "rb")) != NULL) return fp;
+#endif  /* _WIN32 */
+
         /* Else, strip directory and try locally */
     splitPathAtDirectory(filename, NULL, &tail);
     if (tail) {
@@ -2171,15 +2214,15 @@ lept_free(void *ptr)
  * Notes:
  *      (1) %subdir is a partial path that can consist of one or more
  *          directories.
- *      (2) This makes any subdirectories of /tmp that are required.
- *      (3) The root temp directory is:
- *            /tmp    (unix)  [default]
- *            [Temp]  (Windows)
+ *      (2) This makes any subdirectories of the root temp directory
+ *          that are required.  See setLeptTempDir() for that directory.
+ *      (3) The root temp directory is "/tmp" by default on unix.
  * </pre>
  */
 l_int32
 lept_mkdir(const char  *subdir)
 {
+char      root[L_TEMP_ROOT_SIZE];
 char     *dir, *tmpdir;
 l_int32   i, n;
 l_int32   ret = 0;
@@ -2199,10 +2242,12 @@ l_uint32  attributes;
     if ((strlen(subdir) == 0) || (subdir[0] == '.') || (subdir[0] == '/'))
         return ERROR_INT("subdir not an actual subdirectory", __func__, 1);
 
+    if (getTempRoot(root, sizeof(root)))
+        return ERROR_INT("temp dirname not made", __func__, 1);
     sa = sarrayCreate(0);
     sarraySplitString(sa, subdir, "/");
     n = sarrayGetCount(sa);
-    dir = genPathname("/tmp", NULL);
+    dir = stringNew(root);
        /* Make sure the tmp directory exists */
 #ifndef _WIN32
     if (mkdir(dir, 0777) != 0 && errno != EEXIST) {
@@ -2246,10 +2291,8 @@ l_uint32  attributes;
  *      (1) %subdir is a partial path that can consist of one or more
  *          directories.
  *      (2) This removes all files from the specified subdirectory of
- *          the root temp directory:
- *            /tmp    (unix)
- *            [Temp]  (Windows)
- *          and then removes the subdirectory.
+ *          the root temp directory (see setLeptTempDir()), and then
+ *          removes the subdirectory.
  *      (3) The combination
  *            lept_rmdir(subdir);
  *            lept_mkdir(subdir);
@@ -2259,14 +2302,10 @@ l_uint32  attributes;
 l_int32
 lept_rmdir(const char  *subdir)
 {
-char    *dir, *fname, *fullname;
+char     dir[L_TEMP_ROOT_SIZE + 256];
+char    *fname, *fullname;
 l_int32  exists, ret, i, nfiles;
 SARRAY  *sa;
-#ifdef _WIN32
-char    *newpath;
-#else
-char    *realdir;
-#endif  /* _WIN32 */
 
     if (!subdir)
         return ERROR_INT("subdir not defined", __func__, 1);
@@ -2274,19 +2313,15 @@ char    *realdir;
         return ERROR_INT("subdir not an actual subdirectory", __func__, 1);
 
         /* Find the temp subdirectory */
-    dir = pathJoin("/tmp", subdir);
-    if (!dir)
+    if (makeTempDirname(dir, sizeof(dir), subdir))
         return ERROR_INT("directory name not made", __func__, 1);
     lept_direxists(dir, &exists);
-    if (!exists) {  /* fail silently */
-        LEPT_FREE(dir);
+    if (!exists)  /* fail silently */
         return 0;
-    }
 
         /* List all the files in that directory */
     if ((sa = getFilenamesInDirectory(dir)) == NULL) {
         L_ERROR("directory %s does not exist!\n", __func__, dir);
-        LEPT_FREE(dir);
         return 1;
     }
     nfiles = sarrayGetCount(sa);
@@ -2299,17 +2334,12 @@ char    *realdir;
     }
 
 #ifndef _WIN32
-    realdir = genPathname("/tmp", subdir);
-    ret = rmdir(realdir);
-    LEPT_FREE(realdir);
+    ret = rmdir(dir);
 #else
-    newpath = genPathname(dir, NULL);
-    ret = (RemoveDirectoryA(newpath) ? 0 : 1);
-    LEPT_FREE(newpath);
+    ret = (RemoveDirectoryA(dir) ? 0 : 1);
 #endif  /* !_WIN32 */
 
     sarrayDestroy(&sa);
-    LEPT_FREE(dir);
     return ret;
 }
 
@@ -2324,9 +2354,9 @@ char    *realdir;
  * <pre>
  * Notes:
  *      (1) Always use unix pathname separators.
- *      (2) By calling genPathname(), if the pathname begins with "/tmp"
- *          this does an automatic directory translation for operating
- *          systems that use a different path for /tmp.
+ *      (2) By calling genPathname(), if the pathname is in "/tmp/lept"
+ *          this does an automatic directory translation to the root
+ *          temp directory.
  * </pre>
  */
 void
@@ -2378,9 +2408,7 @@ char  *realdir;
  *          If both %subdir == NULL and %substr == NULL, this removes
  *          all files in /tmp.
  *      (3) Use unix pathname separators.
- *      (4) By calling genPathname(), if the pathname begins with "/tmp"
- *          this does an automatic directory translation for operating
- *          systems that use a different path for /tmp.
+ *      (4) Here "/tmp" is the root temp directory; see setLeptTempDir().
  *      (5) Error conditions:
  *            * returns -1 if the directory is not found
  *            * returns the number of files (> 0) that it was unable to remove.
@@ -2429,8 +2457,7 @@ SARRAY  *sa;
  *
  * <pre>
  * Notes:
- *      (1) By calling genPathname(), this does an automatic directory
- *          translation on operating systems which use a different path.
+ *      (1) Here "/tmp" is the root temp directory; see setLeptTempDir().
  * </pre>
  */
 l_int32
@@ -2465,31 +2492,34 @@ l_int32  ret;
  * Notes:
  *      (1) This removes the named file.
  *      (2) Use unix pathname separators.
- *      (3) There is no name translation.
- *      (4) Unlike the other lept_* functions in this section, this can remove
+ *      (3) Unlike the other lept_* functions in this section, this can remove
  *          any file -- it is not restricted to files that are in /tmp or a
  *          subdirectory of it.
- *      (5) For files in /tmp or a subdirectory of it, this does an automatic
- *          directory translation for operating systems that use a different
- *          path for /tmp.
+ *      (4) By calling genPathname(), if the file is in "/tmp/lept" this
+ *          does an automatic directory translation to the root temp
+ *          directory.
  * </pre>
  */
 l_int32
 lept_rmfile(const char  *filepath)
 {
+char    *path;
 l_int32  ret;
 
     if (!filepath || strlen(filepath) == 0)
         return ERROR_INT("filepath undefined or empty", __func__, 1);
+    if ((path = genPathname(filepath, NULL)) == NULL)
+        return ERROR_INT("path not made", __func__, 1);
 
 #ifndef _WIN32
-    ret = remove(filepath);
+    ret = remove(path);
 #else
         /* Set attributes to allow deletion of read-only files */
-    SetFileAttributesA(filepath, FILE_ATTRIBUTE_NORMAL);
-    ret = DeleteFileA(filepath) ? 0 : 1;
+    SetFileAttributesA(path, FILE_ATTRIBUTE_NORMAL);
+    ret = DeleteFileA(path) ? 0 : 1;
 #endif  /* !_WIN32 */
 
+    LEPT_FREE(path);
     return ret;
 }
 
@@ -2517,8 +2547,8 @@ l_int32  ret;
  *          be freed by the caller.
  *      (6) Reminders:
  *          (a) specify files using unix pathnames
- *          (b) this does an automatic directory translation on operating
- *              systems that use a different path for /tmp.
+ *          (b) here "/tmp" is the root temp directory; see
+ *              setLeptTempDir().
  *      (7) Examples:
  *          * newdir = NULL,    newtail = NULL    ==> /tmp/src-tail
  *          * newdir = NULL,    newtail = abc     ==> /tmp/abc
@@ -2612,8 +2642,8 @@ l_int32  ret;
  *          be freed by the caller.
  *      (6) Reminders:
  *          (a) specify files using unix pathnames
- *          (b) this does an automatic directory translation for operating
- *              systems that use a different path for /tmp
+ *          (b) here "/tmp" is the root temp directory; see
+ *              setLeptTempDir().
  *      (7) Examples:
  *          * newdir = NULL,    newtail = NULL    ==> /tmp/src-tail
  *          * newdir = NULL,    newtail = abc     ==> /tmp/abc
@@ -3173,15 +3203,29 @@ size_t   len;
  *              %fname == NULL.
  *            * from the name of a file in the local directory placed in
  *              %fname, with %dir == NULL.
- *            * if in a "/tmp" directory and on iOS, macOS or Windows,
- *              the OS specific temp directory is used.
- *      (2) This does an automatic directory translation for operating
- *          systems that use a different path for /tmp.
- *          That path is determined
- *             * on Windows: by GetTempPath()
- *             * on macOS, iOS: by confstr() (see man page)
- *      (3) On unix, the TMPDIR variable is ignored.  No rewriting
- *          of temp directories is permitted.
+ *            * if in the "/tmp/lept" directory, the root temp directory
+ *              is used.
+ *      (2) If %dir is "/tmp/lept" or a subdirectory of it, this does
+ *          an automatic directory translation:
+ *             /tmp/lept/...  ==>  [Temp]/lept/...
+ *          where [Temp] is the root temp directory.  That directory is
+ *          the first of these which is defined:
+ *             * the directory set with setLeptTempDir()
+ *             * the environment variable TMPDIR (not on Windows)
+ *             * on Windows: the result of GetTempPath()
+ *             * on macOS, iOS: the result of confstr() (see man page)
+ *             * /tmp
+ *          With the default "/tmp" there is no change.
+ *      (3) No other pathname is rewritten.  In particular, a pathname
+ *          like "/tmp/myfile.png" is used as it is given.  The exception
+ *          is Windows, where every pathname in "/tmp" is rewritten:
+ *             /tmp/...  ==>  [Temp]/...
+ *          Do not use the actual temp directory as input for a temp file,
+ *          but the canonical form "/tmp/lept/...".
+ *          The root temp directory is never the canonical temp directory
+ *          or in it (such a setting is ignored), so a pathname which was
+ *          rewritten is not rewritten again if the translation is applied
+ *          more than once.
  *      (4) There are four cases for the input:
  *          (a) %dir is a directory and %fname is defined: result is a
  *              full path
@@ -3197,13 +3241,9 @@ char *
 genPathname(const char  *dir,
             const char  *fname)
 {
-#if defined(REWRITE_TMP)
-l_int32  rewrite_tmp = TRUE;
-#else
-l_int32  rewrite_tmp = FALSE;
-#endif  /* REWRITE_TMP */
+char     root[L_TEMP_ROOT_SIZE];
 char    *cdir, *pathout;
-l_int32  dirlen, namelen;
+l_int32  dirlen, namelen, rootlen;
 size_t   size;
 
     if (!dir && !fname)
@@ -3228,46 +3268,23 @@ size_t   size;
     }
 
     namelen = (fname) ? strlen(fname) : 0;
-    size = dirlen + namelen + 256;
+    size = dirlen + namelen + L_TEMP_ROOT_SIZE + 256;
     if ((pathout = (char *)LEPT_CALLOC(size, sizeof(char))) == NULL) {
         LEPT_FREE(cdir);
         return (char *)ERROR_PTR("pathout not made", __func__, NULL);
     }
 
         /* First handle %dir (which may be a full pathname).
-         * There is no path rewriting on unix, and on win32, we do not
-         * rewrite unless the specified directory is /tmp or
-         * a subdirectory of /tmp */
-    if (!rewrite_tmp || dirlen < 4 ||
-        (dirlen == 4 && strncmp(cdir, "/tmp", 4) != 0) ||  /* not in "/tmp" */
-        (dirlen > 4 && strncmp(cdir, "/tmp/", 5) != 0)) {  /* not in "/tmp/" */
+         * There is no path rewriting unless the specified directory
+         * is the canonical temp directory or a subdirectory of it. */
+    if (isTempPath(cdir) && getTempRoot(root, sizeof(root)) == 0) {
+            /* Replace "/tmp" by the root temp directory and
+             * add the rest of cdir */
+        rootlen = strlen(root);
+        stringCopy(pathout, root, rootlen);
+        stringCat(pathout, size, cdir + 4);
+    } else {
         stringCopy(pathout, cdir, dirlen);
-    } else {  /* Rewrite with "/tmp" specified for the directory. */
-#if defined(__APPLE__)
-        size_t n = confstr(_CS_DARWIN_USER_TEMP_DIR, pathout, size);
-        if (n == 0 || n > size) {
-            /* Fall back to using /tmp */
-            stringCopy(pathout, cdir, dirlen);
-        } else {
-            /* Add the rest of cdir */
-            if (dirlen > 4)
-                stringCat(pathout, size, cdir + 4);
-        }
-#elif defined(_WIN32)
-        l_int32 tmpdirlen;
-        char tmpdir[MAX_PATH];
-        GetTempPathA(sizeof(tmpdir), tmpdir);  /* get the Windows temp dir */
-        tmpdirlen = strlen(tmpdir);
-        if (tmpdirlen > 0 && tmpdir[tmpdirlen - 1] == '\\') {
-            tmpdir[tmpdirlen - 1] = '\0';  /* trim the trailing '\' */
-        }
-        tmpdirlen = strlen(tmpdir);
-        stringCopy(pathout, tmpdir, tmpdirlen);
-
-            /* Add the rest of cdir */
-        if (dirlen > 4)
-            stringCat(pathout, size, cdir + 4);
-#endif  /* _WIN32 */
     }
 
         /* Now handle %fname */
@@ -3283,6 +3300,153 @@ size_t   size;
 
 
 /*!
+ * \brief   setLeptTempDir()
+ *
+ * \param[in]    dir    [optional] absolute path of the root temp directory;
+ *                      use NULL or an empty string for the default
+ * \return  0 if OK, 1 on error
+ *
+ * <pre>
+ * Notes:
+ *      (1) This sets the root temp directory [Temp] which is used for
+ *          all temp files of the library: for pathnames in the canonical
+ *          form "/tmp/lept/...", which genPathname() rewrites to
+ *          "[Temp]/lept/...", and for the functions which take
+ *          a subdirectory of the temp directory, such as lept_mkdir(),
+ *          lept_rmdir(), lept_cp(), makeTempDirname() and
+ *          l_makeTempFilename().
+ *      (2) Without this call, or with %dir == NULL, the directory is
+ *          taken from the environment variable TMPDIR (not on Windows),
+ *          then from the operating system (on Windows, macOS and iOS),
+ *          and is "/tmp" otherwise.
+ *      (3) This is useful for applications which are not allowed to
+ *          write to the default temp directory, or which want to keep
+ *          their temp files apart from those of other processes.
+ *      (4) The directory must exist; it is not made here.  Subdirectories
+ *          are made with lept_mkdir().  It must not be the canonical temp
+ *          directory "/tmp/lept" or in it.
+ *      (5) The setting is global and not thread-safe: call this before
+ *          any other thread uses the library.
+ * </pre>
+ */
+l_ok
+setLeptTempDir(const char  *dir)
+{
+size_t  len;
+
+    if (!dir || dir[0] == '\0') {
+        LeptTempDir[0] = '\0';
+        return 0;
+    }
+
+#ifndef _WIN32
+    if (dir[0] != '/')
+        return ERROR_INT("dir is not an absolute path", __func__, 1);
+#endif  /* !_WIN32 */
+    if (isTempPath(dir))
+        return ERROR_INT("dir is in the canonical temp dir", __func__, 1);
+    len = strlen(dir);
+    if (len >= sizeof(LeptTempDir))
+        return ERROR_INT("dir is too long", __func__, 1);
+
+    memcpy(LeptTempDir, dir, len + 1);
+    return 0;
+}
+
+
+/*!
+ * \brief   getTempRoot()
+ *
+ * \param[out]   root    root temp directory, without trailing separator
+ * \param[in]    size    size of %root array, in bytes
+ * \return  0 if OK, 1 on error
+ *
+ * <pre>
+ * Notes:
+ *      (1) See setLeptTempDir() for the selection of the directory.
+ *      (2) A directory from the environment is ignored if it is not an
+ *          absolute path, if it is too long, or if it is the canonical
+ *          temp directory "/tmp/lept" or in it.
+ *      (3) On Windows the result has Windows separators, unless it was
+ *          set with unix separators by setLeptTempDir().
+ * </pre>
+ */
+static l_int32
+getTempRoot(char    *root,
+            size_t   size)
+{
+const char  *src;
+size_t       len;
+
+    if (!root || size < 8)
+        return ERROR_INT("root not defined or too small", __func__, 1);
+    root[0] = '\0';
+
+        /* Application setting, then environment */
+    src = (LeptTempDir[0] != '\0') ? LeptTempDir : NULL;
+#ifndef _WIN32
+    if (!src) {
+        src = getenv("TMPDIR");
+        if (src && (src[0] != '/' || isTempPath(src)))
+            src = NULL;
+    }
+#endif  /* !_WIN32 */
+    if (src && (len = strlen(src)) < size)
+        memcpy(root, src, len + 1);
+
+        /* OS specific temp directory */
+    if (root[0] == '\0') {
+#if defined(_WIN32)
+        len = GetTempPathA((DWORD)size, root);
+        if (len == 0 || len >= size)
+            root[0] = '\0';
+#elif defined(__APPLE__)
+        len = confstr(_CS_DARWIN_USER_TEMP_DIR, root, size);
+        if (len == 0 || len > size)
+            root[0] = '\0';
+#endif  /* _WIN32 */
+    }
+
+        /* Fall back to using /tmp */
+    if (root[0] == '\0')
+        memcpy(root, "/tmp", 5);
+
+        /* Remove trailing separators */
+    len = strlen(root);
+    while (len > 1 && (root[len - 1] == '/' || root[len - 1] == '\\'))
+        root[--len] = '\0';
+    return 0;
+}
+
+
+/*!
+ * \brief   isTempPath()
+ *
+ * \param[in]    path    with unix separators
+ * \return  1 if %path is the canonical temp directory or in it,
+ *          0 otherwise
+ *
+ * <pre>
+ * Notes:
+ *      (1) The canonical temp directory is "/tmp/lept", or "/tmp"
+ *          on Windows.  A path in it is rewritten by genPathname()
+ *          to use the root temp directory.
+ * </pre>
+ */
+static l_int32
+isTempPath(const char  *path)
+{
+size_t  len;
+
+    if (!path)
+        return 0;
+    len = strlen(TempPathPrefix);
+    return (strncmp(path, TempPathPrefix, len) == 0 &&
+            (path[len] == '\0' || path[len] == '/'));
+}
+
+
+/*!
  * \brief   makeTempDirname()
  *
  * \param[in]    result    preallocated on stack or heap and passed in
@@ -3293,13 +3457,13 @@ size_t   size;
  * <pre>
  * Notes:
  *      (1) This generates the directory path for output temp files,
- *          written into %result with unix separators.
+ *          written into %result.
  *      (2) Caller allocates %result, large enough to hold the path,
  *          which is:
- *            /tmp/%subdir       (unix)
- *            [Temp]/%subdir     (Windows, macOS, iOS)
- *          where [Temp] is the OS path
- *          and %subdir is in general a set of nested subdirectories:
+ *            [Temp]/%subdir
+ *          where [Temp] is the root temp directory (by default "/tmp";
+ *          see setLeptTempDir()) and %subdir is in general a set of
+ *          nested subdirectories:
  *            dir1/dir2/.../dirN
  *          which in use would not typically exceed 2 levels.
  *      (3) Usage example:
@@ -3314,34 +3478,34 @@ makeTempDirname(char        *result,
                 size_t       nbytes,
                 const char  *subdir)
 {
-char    *dir, *path;
+char     root[L_TEMP_ROOT_SIZE];
+char    *dir;
 l_int32  ret = 0;
 size_t   pathlen;
 
     if (!result)
         return ERROR_INT("result not defined", __func__, 1);
+    if (nbytes < 2)
+        return ERROR_INT("result array too small", __func__, 1);
     if (subdir && ((subdir[0] == '.') || (subdir[0] == '/')))
         return ERROR_INT("subdir not an actual subdirectory", __func__, 1);
 
     memset(result, 0, nbytes);
 
-    dir = pathJoin("/tmp", subdir);
-
-#if defined(REWRITE_TMP)
-    path = genPathname(dir, NULL);
-#else
-    path = stringNew(dir);
-#endif  /*  ~ _WIN32 */
-    pathlen = strlen(path);
+        /* Use pathJoin() to get "/[subdir]" without superfluous slashes */
+    if (getTempRoot(root, sizeof(root)))
+        return ERROR_INT("temp root not found", __func__, 1);
+    if ((dir = pathJoin("/tmp", subdir)) == NULL)
+        return ERROR_INT("dir not made", __func__, 1);
+    pathlen = strlen(root) + strlen(dir + 4);
     if (pathlen < nbytes - 1) {
-        stringCopy(result, path, nbytes);
+        snprintf(result, nbytes, "%s%s", root, dir + 4);
     } else {
         L_ERROR("result array too small for path\n", __func__);
         ret = 1;
     }
 
     LEPT_FREE(dir);
-    LEPT_FREE(path);
     return ret;
 }
 

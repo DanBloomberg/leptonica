@@ -501,7 +501,8 @@ NUMA    *nai;
  * \param[in]    thresh      binarization threshold (typ. 100 - 150)
  * \param[out]   pboxaw      return the word boxes
  * \param[out]   pboxaac     return the character boxes
- * \param[in]    debugdir    [optional] for debug images; use NULL to skip
+ * \param[in]    debugdir    [optional] for debug images, a subdirectory
+ *                           of /tmp/lept; use NULL to skip
  * \return  0 if OK, 1 on error
  *
  * <pre>

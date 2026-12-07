@@ -23,13 +23,21 @@
 #  Shell trickery is used to strip off the final parameter and
 #  transform the invocation into this.
 #      path/to/source/config/test-driver <TEST DRIVER ARGS>
-#      -- /bin/sh -c "cd \"path/to/source/prog\" &&
+#      -- /bin/sh -c "TMPDIR=\"path/to/build/prog/foo_reg.tmp\" &&
+#      export TMPDIR && mkdir -p \"\${TMPDIR}\" &&
+#      cd \"path/to/source/prog\" &&
 #      \"path/to/build/prog/\"./foo_reg generate &&
 #      \"path/to/build/prog/\"./foo_reg compare"
 #
 #  This also allows testing when you build in a different directory
 #  from the install directory, and the logs still get written to
 #  the build directory.
+#
+#  Each test gets its own root temp directory foo_reg.tmp in the build
+#  directory.  The library uses TMPDIR instead of /tmp for its temp files
+#  (/tmp/lept/... is written to foo_reg.tmp/lept/...), so the tests
+#  don't share any files and can run in parallel (make -jN check).
+#  These directories are removed by 'make clean'.
 
 eval TEST=\${${#}}
 
@@ -45,4 +53,6 @@ case "${TEST_NAME}" in
         fi
 esac
 
-exec ${@%${TEST}} /bin/sh -c "cd \"${srcdir}\" && \"${PWD}/\"${TEST} generate && \"${PWD}/\"${TEST} compare"
+TEST_TMPDIR="${PWD}/${TEST_NAME}_reg.tmp"
+
+exec ${@%${TEST}} /bin/sh -c "TMPDIR=\"${TEST_TMPDIR}\" && export TMPDIR && mkdir -p \"\${TMPDIR}\" && cd \"${srcdir}\" && \"${PWD}/\"${TEST} generate && \"${PWD}/\"${TEST} compare"

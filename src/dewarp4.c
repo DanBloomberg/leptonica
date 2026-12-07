@@ -992,8 +992,7 @@ dewarpDebug(L_DEWARP    *dew,
             const char  *subdirs,
             l_int32      index)
 {
-char     fname[256];
-char    *outdir;
+char     outdir[512], fname[600];
 l_int32  svd, shd;
 PIX     *pixv, *pixh;
 
@@ -1033,7 +1032,8 @@ PIX     *pixv, *pixh;
 
     dewarpPopulateFullRes(dew, NULL, 0, 0);
     lept_mkdir(subdirs);
-    outdir = pathJoin("/tmp", subdirs);
+    if (makeTempDirname(outdir, sizeof(outdir), subdirs))
+        return ERROR_INT("outdir not made", __func__, 1);
     if (svd) {
         pixv = fpixRenderContours(dew->fullvdispar, 3.0f, 0.15f);
         snprintf(fname, sizeof(fname), "%s/pixv_%d.png", outdir, index);
@@ -1046,7 +1046,6 @@ PIX     *pixv, *pixh;
         pixWriteDebug(fname, pixh, IFF_PNG);
         pixDestroy(&pixh);
     }
-    LEPT_FREE(outdir);
     return 0;
 }
 

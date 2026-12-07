@@ -70,7 +70,7 @@ PIXA       *pixa1, *pixa2;
     ndew = atoi(argv[2]);
 
     setLeptDebugOK(1);
-    lept_mkdir("dewarp");
+    lept_mkdir("lept/dewarp");
 
     if (select == 0) {
             /* Extract the basic grid from the sudoku image */
@@ -113,7 +113,7 @@ PIXA       *pixa1, *pixa2;
         dewarpaUseBothArrays(dewa, 1);
         dew = dewarpCreate(pix2, 0);
         dewarpaInsertDewarp(dewa, dew);
-        dewarpBuildLineModel(dew, 10, "/tmp/dewarp/sud.pdf");
+        dewarpBuildLineModel(dew, 10, "/tmp/lept/dewarp/sud.pdf");
         dewarpaApplyDisparity(dewa, 0, pix1, 255, 0, 0, &pix3, NULL);
         dewarpaApplyDisparity(dewa, 0, pix2, 255, 0, 0, &pix4, NULL);
         pixDisplay(pix3, 500, 100);
@@ -137,7 +137,7 @@ PIXA       *pixa1, *pixa2;
         dewarpaUseBothArrays(dewa, 0);
         dew = dewarpCreate(pix3, 0);
         dewarpaInsertDewarp(dewa, dew);
-        dewarpBuildPageModel(dew, "/tmp/dewarp/sud1.pdf");
+        dewarpBuildPageModel(dew, "/tmp/lept/dewarp/sud1.pdf");
         dewarpaApplyDisparity(dewa, 0, pix1, 255, 0, 0, &pix4, NULL);
         dewarpaApplyDisparity(dewa, 0, pix2, 255, 0, 0, &pix5, NULL);
         pixDisplay(pix4, 500, 100);
@@ -158,7 +158,7 @@ PIXA       *pixa1, *pixa2;
         dewarpaUseBothArrays(dewa, 0);
         dew = dewarpCreate(pix8, 0);
         dewarpaInsertDewarp(dewa, dew);
-        dewarpBuildPageModel(dew, "/tmp/dewarp/sud2.pdf");
+        dewarpBuildPageModel(dew, "/tmp/lept/dewarp/sud2.pdf");
         dewarpaApplyDisparity(dewa, 0, pix6, 255, 0, 0, &pix9, NULL);
         dewarpaApplyDisparity(dewa, 0, pix8, 255, 0, 0, &pix10, NULL);
         pixd = pixRotateOrth(pix9, 3);

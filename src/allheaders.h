@@ -2737,6 +2737,7 @@ LEPT_DLL extern char * pathJoin ( const char *dir, const char *fname );
 LEPT_DLL extern char * appendSubdirs ( const char *basedir, const char *subdirs );
 LEPT_DLL extern l_ok convertSepCharsInPath ( char *path, l_int32 type );
 LEPT_DLL extern char * genPathname ( const char *dir, const char *fname );
+LEPT_DLL extern l_ok setLeptTempDir ( const char *dir );
 LEPT_DLL extern l_ok makeTempDirname ( char *result, size_t nbytes, const char *subdir );
 LEPT_DLL extern l_ok modifyTrailingSlash ( char *path, size_t nbytes, l_int32 flag );
 LEPT_DLL extern char * l_makeTempFilename ( void );
