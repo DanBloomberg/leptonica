@@ -1298,7 +1298,7 @@ PIX        *pixd;
                 for (j = 0; j < w; j++) {
                     sval = GET_DATA_QBIT(lines, j);
                     dval = (l_uint8)(factor * (l_float32)sval + 0.5);
-                    SET_DATA_QBIT(lined, j, dval);
+                    SET_DATA_BYTE(lined, j, dval);
                 }
             }
         } else {  /* type == L_LOG_SCALE) */
