@@ -437,6 +437,10 @@ OpjBuffer          buffer;
         pix = pixCreate(w, h, 8);
     else
         pix = pixCreate(w, h, 32);
+    if (!pix) {
+        opj_image_destroy(image);
+        return (PIX *)ERROR_PTR("pix not made", __func__, NULL);
+    }
     pixSetInputFormat(pix, IFF_JP2);
     pixSetResolution(pix, xres, yres);
     data = pixGetData(pix);
