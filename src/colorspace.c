@@ -174,7 +174,7 @@ PIXCMAP   *cmap;
         for (j = 0; j < w; j++) {
             extractRGBValues(line[j], &rval, &gval, &bval);
             convertRGBToHSV(rval, gval, bval, &hval, &sval, &vval);
-            line[j] = (hval << 24) | (sval << 16) | (vval << 8);
+            line[j] = ((l_uint32)hval << 24) | (sval << 16) | (vval << 8);
         }
     }
 
@@ -1470,7 +1470,7 @@ PIXCMAP   *cmap;
         for (j = 0; j < w; j++) {
             extractRGBValues(line[j], &rval, &gval, &bval);
             convertRGBToYUV(rval, gval, bval, &yval, &uval, &vval);
-            line[j] = (yval << 24) | (uval << 16) | (vval << 8);
+            line[j] = ((l_uint32)yval << 24) | (uval << 16) | (vval << 8);
         }
     }
 

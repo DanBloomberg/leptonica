@@ -2209,10 +2209,10 @@ TIFF     *tif;
          * offset to the first directory.  That's what we want here.
          * We have to test the byte order before decoding 4 bytes! */
     if (inarray[0] == 0x4d) {  /* big-endian */
-        diroff = (inarray[4] << 24) | (inarray[5] << 16) |
+        diroff = ((l_uint32)inarray[4] << 24) | (inarray[5] << 16) |
                  (inarray[6] << 8) | inarray[7];
     } else  {   /* inarray[0] == 0x49 :  little-endian */
-        diroff = (inarray[7] << 24) | (inarray[6] << 16) |
+        diroff = ((l_uint32)inarray[7] << 24) | (inarray[6] << 16) |
                  (inarray[5] << 8) | inarray[4];
     }
 /*    lept_stderr(" diroff = %d, %x\n", diroff, diroff); */

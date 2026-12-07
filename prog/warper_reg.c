@@ -108,7 +108,7 @@ l_uint32  color;
 PIX      *pix1;
 
     color = 0;
-    color = ((rand() >> 16) & 0xff) << L_RED_SHIFT |
+    color = (l_uint32)((rand() >> 16) & 0xff) << L_RED_SHIFT |
             ((rand() >> 16) & 0xff) << L_GREEN_SHIFT |
             ((rand() >> 16) & 0xff) << L_BLUE_SHIFT;
     pix1 = pixColorizeGray(*ppixd, color, 0);
@@ -129,7 +129,7 @@ l_uint32  color;
 PIX      *pixd;
 
     color = 0;
-    color = ((rand() >> 16) & 0xff) << L_RED_SHIFT |
+    color = (l_uint32)((rand() >> 16) & 0xff) << L_RED_SHIFT |
             ((rand() >> 16) & 0xff) << L_GREEN_SHIFT |
             ((rand() >> 16) & 0xff) << L_BLUE_SHIFT;
     pixd = pixSimpleCaptcha(pixs, 25, nterms, seed, color, 0);

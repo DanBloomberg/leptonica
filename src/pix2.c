@@ -1055,8 +1055,8 @@ l_uint32  *data;
     if (val < 0 || val > 255)
         return ERROR_INT("val not in [0 ... 255]", __func__, 1);
 
-    mask1 = ~(255 << (8 * (3 - comp)));
-    mask2 = val << (8 * (3 - comp));
+    mask1 = ~(255U << (8 * (3 - comp)));
+    mask2 = (l_uint32)val << (8 * (3 - comp));
     nwords = pixGetHeight(pix) * pixGetWpl(pix);
     data = pixGetData(pix);
     for (i = 0; i < nwords; i++) {

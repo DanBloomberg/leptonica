@@ -566,7 +566,8 @@ l_uint32 sword, dword;
               }
               gval = (sword >> 28) & 0xf;
               sword <<= 4;
-              dword |= (((gval - thresh) >> 31) & 1) << (31 - (j & 31));
+              dword |= (l_uint32)(((gval - thresh) >> 31) & 1)
+                       << (31 - (j & 31));
           }
           lined[dcount] = dword;
         }

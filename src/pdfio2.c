@@ -822,7 +822,7 @@ PIXCMAP      *cmap = NULL;
          * skip over the CRC, length and name of the next chunk. */
     for (i = 16; i < nbytespng; i += 12) {  /* do each successive chunk */
             /* Get the chunk length */
-        n  = pngcomp[i - 8] << 24;
+        n  = (l_uint32)pngcomp[i - 8] << 24;
         n += pngcomp[i - 7] << 16;
         n += pngcomp[i - 6] << 8;
         n += pngcomp[i - 5] << 0;
