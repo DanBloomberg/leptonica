@@ -251,9 +251,7 @@ AC_LINK_IFELSE([AC_LANG_PROGRAM()],
 )
 
 # Checks for library functions.
-AC_CHECK_FUNCS([fmemopen])
-AC_CHECK_FUNC([fstatat])
-AC_CHECK_FUNC([dirfd])
+AC_CHECK_FUNCS([fmemopen fstatat dirfd])
 
 # A program which uses a static Leptonica library must also be linked with
 # the libraries which Leptonica uses. pkg-config only gives private libraries

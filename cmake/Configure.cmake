@@ -69,6 +69,7 @@ check_includes(include_files_list)
 set(functions_list
     fmemopen
     fstatat
+    dirfd
 )
 check_functions(functions_list)
 
