@@ -819,8 +819,7 @@ pixCompareBinary(PIX        *pix1,
                  l_float32  *pfract,
                  PIX       **ppixdiff)
 {
-l_int32   i, w, h, ht, count;
-l_int32  *tab8;
+l_int32   w, h;
 l_int64   sum;
 PIX      *pixt;
 
@@ -841,16 +840,12 @@ PIX      *pixt;
         pixt = pixSubtract(NULL, pix1, pix2);
     if (!pixt)
         return ERROR_INT("pixt not made", __func__, 1);
-    ht = pixGetHeight(pixt);
-    tab8 = makePixelSumTab8();
-    sum = 0;  /* sum by row to avoid overflow */
-    for (i = 0; i < ht; i++) {
-        pixCountPixelsInRow(pixt, i, &count, tab8);
-        sum += count;
+    if (pixCountPixels64(pixt, &sum, NULL)) {
+        pixDestroy(&pixt);
+        return 1;
     }
-    LEPT_FREE(tab8);
     pixGetDimensions(pix1, &w, &h, NULL);
-    *pfract = (l_float32)sum / ((l_float32)w * h);
+    *pfract = (l_float32)((l_float64)sum / ((l_float64)w * h));
 
     if (ppixdiff)
         *ppixdiff = pixt;

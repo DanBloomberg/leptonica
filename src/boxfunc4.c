@@ -1001,8 +1001,8 @@ boxaGetCoverage(const BOXA  *boxa,
                 l_int32      exactflag,
                 l_float32   *pfract)
 {
-l_int32   i, n, x, y, w, h, count;
-l_int32  *tab;
+l_int32   i, n, x, y, w, h;
+l_ok      ret;
 l_int64   sum;
 BOX      *box, *boxc;
 PIX      *pixt;
@@ -1037,17 +1037,9 @@ PIX      *pixt;
             pixRasterop(pixt, x, y, w, h, PIX_SET, NULL, 0, 0);
             boxDestroy(&box);
         }
-            /* Sum by row to avoid overflow of the total count */
-        tab = makePixelSumTab8();
-        sum = 0;
-        for (i = 0; i < hc; i++) {
-            if (pixCountPixelsInRow(pixt, i, &count, tab))
-                break;
-            sum += count;
-        }
-        LEPT_FREE(tab);
+        ret = pixCountPixels64(pixt, &sum, NULL);
         pixDestroy(&pixt);
-        if (i < hc)
+        if (ret)
             return ERROR_INT("pixel count failed", __func__, 1);
     }
 

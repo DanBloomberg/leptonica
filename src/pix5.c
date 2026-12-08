@@ -472,9 +472,8 @@ pixFindAreaFraction(PIX        *pixs,
                     l_int32    *tab,
                     l_float32  *pfract)
 {
-l_int32   i, w, h, count;
-l_int32  *tab8;
-l_int64   sum;
+l_int32  w, h;
+l_int64  sum;
 
     if (!pfract)
         return ERROR_INT("&fract not defined", __func__, 1);
@@ -482,19 +481,10 @@ l_int64   sum;
     if (!pixs || pixGetDepth(pixs) != 1)
         return ERROR_INT("pixs not defined or not 1 bpp", __func__, 1);
 
-    if (!tab)
-        tab8 = makePixelSumTab8();
-    else
-        tab8 = tab;
     pixGetDimensions(pixs, &w, &h, NULL);
-    sum = 0;  /* sum by row to avoid overflow */
-    for (i = 0; i < h; i++) {
-        pixCountPixelsInRow(pixs, i, &count, tab8);
-        sum += count;
-    }
-    *pfract = (l_float32)sum / ((l_float32)w * h);
-
-    if (!tab) LEPT_FREE(tab8);
+    if (pixCountPixels64(pixs, &sum, tab))
+        return 1;
+    *pfract = (l_float32)((l_float64)sum / ((l_float64)w * h));
     return 0;
 }
 

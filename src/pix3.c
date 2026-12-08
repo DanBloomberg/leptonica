@@ -65,6 +65,7 @@
  *           l_int32     pixForegroundFraction()
  *           NUMA       *pixaCountPixels()
  *           l_int32     pixCountPixels()
+ *           l_int32     pixCountPixels64()
  *           l_int32     pixCountPixelsInRect()
  *           NUMA       *pixCountByRow()
  *           NUMA       *pixCountByColumn()
@@ -115,6 +116,7 @@
 
 #include <string.h>
 #include <math.h>
+#include <limits.h>
 #include "allheaders.h"
 
 static BOXA *findTileRegionsForSearch(BOX *box, l_int32 w, l_int32 h,
@@ -1825,9 +1827,8 @@ l_ok
 pixForegroundFraction(PIX        *pix,
                       l_float32  *pfract)
 {
-l_int32   i, w, h, count;
-l_int32  *tab8;
-l_int64   sum;
+l_int32  w, h;
+l_int64  sum;
 
     if (!pfract)
         return ERROR_INT("&fract not defined", __func__, 1);
@@ -1836,14 +1837,9 @@ l_int64   sum;
         return ERROR_INT("pix not defined or not 1 bpp", __func__, 1);
 
     pixGetDimensions(pix, &w, &h, NULL);
-    tab8 = makePixelSumTab8();
-    sum = 0;  /* sum by row to avoid overflow */
-    for (i = 0; i < h; i++) {
-        pixCountPixelsInRow(pix, i, &count, tab8);
-        sum += count;
-    }
-    LEPT_FREE(tab8);
-    *pfract = (l_float32)sum / ((l_float32)w * h);
+    if (pixCountPixels64(pix, &sum, NULL))
+        return 1;
+    *pfract = (l_float32)((l_float64)sum / ((l_float64)w * h));
     return 0;
 }
 
@@ -1902,9 +1898,37 @@ pixCountPixels(PIX      *pixs,
                l_int32  *pcount,
                l_int32  *tab8)
 {
+l_int64  sum;
+
+    if (!pcount)
+        return ERROR_INT("&count not defined", __func__, 1);
+    *pcount = 0;
+    if (pixCountPixels64(pixs, &sum, tab8))
+        return 1;
+    if (sum > INT_MAX)
+        return ERROR_INT("pixel count exceeds 32-bit range", __func__, 1);
+    *pcount = (l_int32)sum;
+    return 0;
+}
+
+
+/*!
+ * \brief   pixCountPixels64()
+ *
+ * \param[in]    pixs     1 bpp
+ * \param[out]   pcount   64-bit count of ON pixels
+ * \param[in]    tab8     [optional] 8-bit pixel lookup table
+ * \return  0 if OK; 1 on error
+ */
+l_ok
+pixCountPixels64(PIX      *pixs,
+                 l_int64  *pcount,
+                 l_int32  *tab8)
+{
 l_uint32   endmask;
 l_int32    w, h, wpl, i, j;
-l_int32    fullwords, endbits, sum;
+l_int32    fullwords, endbits;
+l_int64    sum;
 l_int32   *tab;
 l_uint32  *data;
 
@@ -1915,6 +1939,8 @@ l_uint32  *data;
         return ERROR_INT("pixs not defined or not 1 bpp", __func__, 1);
 
     tab = (tab8) ? tab8 : makePixelSumTab8();
+    if (!tab)
+        return ERROR_INT("tab not made", __func__, 1);
     pixGetDimensions(pixs, &w, &h, NULL);
     wpl = pixGetWpl(pixs);
     data = pixGetData(pixs);
