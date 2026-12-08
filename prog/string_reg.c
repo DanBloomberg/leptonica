@@ -277,5 +277,24 @@ L_REGPARAMS  *rp;
     lept_stderr("******************************************************\n");
     regTestCompareValues(rp, 8.0, (l_float32)n, 0.0);   /* 40 */
 
+        /* Byte replacement with an out-of-range removal.  A range that
+         * runs past the end of the file, and a negative start location,
+         * are both rejected rather than copied out of bounds. */
+    str1 = (char *)l_binaryRead("string_testfile.txt", &size1);
+    lept_free(str1);
+    lept_stderr("******************************************************\n");
+    lept_stderr("* This error message is intentional                  *\n");
+    n = fileReplaceBytes("string_testfile.txt", (l_int32)size1 - 100, 1000,
+                         (l_uint8 *)"abcdefghij", 10,
+                         "/tmp/lept/string/junk4.txt");
+    lept_stderr("******************************************************\n");
+    regTestCompareValues(rp, 1.0, (l_float32)n, 0.0);   /* 41 */
+    lept_stderr("******************************************************\n");
+    lept_stderr("* This error message is intentional                  *\n");
+    n = fileReplaceBytes("string_testfile.txt", -1, 10, NULL, 0,
+                         "/tmp/lept/string/junk5.txt");
+    lept_stderr("******************************************************\n");
+    regTestCompareValues(rp, 1.0, (l_float32)n, 0.0);   /* 42 */
+
     return regTestCleanup(rp);
 }
