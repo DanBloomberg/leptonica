@@ -201,7 +201,8 @@ PIX     *pixs, *pixd, *pixr, *pixrc, *pixg, *pixgc, *pixb, *pixbc;
  * <pre>
  * Notes:
  *      (1) If accum pix is null, make one and destroy it before
- *          returning; otherwise, just use the input accum pix.
+ *          returning; otherwise, use the input accum pix, which must
+ *          have the size of pixs; NULL is returned if it does not.
  *      (2) The full width and height of the convolution kernel
  *          are (2 * wc + 1) and (2 * hc + 1).
  *      (3) Returns a copy if either wc or hc are 0
@@ -237,12 +238,13 @@ PIX       *pixd, *pixt;
         return pixCopy(NULL, pixs);
 
     if (pixacc) {
-        if (pixGetDepth(pixacc) == 32 && pixGetWidth(pixacc) == w &&
-            pixGetHeight(pixacc) == h) {
+        if (pixGetWidth(pixacc) != w || pixGetHeight(pixacc) != h)
+            return (PIX *)ERROR_PTR("pixacc not the size of pixs",
+                                    __func__, NULL);
+        if (pixGetDepth(pixacc) == 32) {
             pixt = pixClone(pixacc);
         } else {
-            L_WARNING("pixacc not 32 bpp with the size of pixs; "
-                      "making new one\n", __func__);
+            L_WARNING("pixacc not 32 bpp; making new one\n", __func__);
             if ((pixt = pixBlockconvAccum(pixs)) == NULL)
                 return (PIX *)ERROR_PTR("pixt not made", __func__, NULL);
         }
@@ -845,6 +847,8 @@ PIXTILING  *pt;
  *      (4) Require that w > 2 * wc + 3 and h > 2 * hc + 3,
  *          where (w,h) are the dimensions of pixs.  Attempt to
  *          reduce the kernel size if necessary.
+ *      (5) The input accum pix must have the size of pixs; NULL is
+ *          returned if it does not.
  * </pre>
  */
 PIX *
@@ -878,12 +882,13 @@ PIX       *pixt, *pixd;
     hd = h - 2 * hc;
 
     if (pixacc) {
-        if (pixGetDepth(pixacc) == 32 && pixGetWidth(pixacc) == w &&
-            pixGetHeight(pixacc) == h) {
+        if (pixGetWidth(pixacc) != w || pixGetHeight(pixacc) != h)
+            return (PIX *)ERROR_PTR("pixacc not the size of pixs",
+                                    __func__, NULL);
+        if (pixGetDepth(pixacc) == 32) {
             pixt = pixClone(pixacc);
         } else {
-            L_WARNING("pixacc not 32 bpp with the size of pixs; "
-                      "making new one\n", __func__);
+            L_WARNING("pixacc not 32 bpp; making new one\n", __func__);
             if ((pixt = pixBlockconvAccum(pixs)) == NULL)
                 return (PIX *)ERROR_PTR("pixt not made", __func__, NULL);
         }
@@ -1426,7 +1431,8 @@ DPIX       *dpix;
  *          of rank = 0.0 is always satisfied, so the returned
  *          pixd has all pixels with value 1.
  *      (3) If accum pix is null, make one, use it, and destroy it
- *          before returning; otherwise, just use the input accum pix
+ *          before returning; otherwise, use the input accum pix, which
+ *          must have the size of pixs; NULL is returned if it does not.
  *      (4) If both wc and hc are 0, returns a copy unless rank == 0.0,
  *          in which case this returns an all-ones image.
  *      (5) Require that w >= 2 * wc + 1 and h >= 2 * hc + 1,
@@ -1494,7 +1500,8 @@ PIX     *pixt, *pixd;
  * <pre>
  * Notes:
  *      (1) If accum pix is null, make one and destroy it before
- *          returning; otherwise, just use the input accum pix
+ *          returning; otherwise, use the input accum pix, which must
+ *          have the size of pixs; NULL is returned if it does not.
  *      (2) The full width and height of the convolution kernel
  *          are (2 * wc + 1) and (2 * hc + 1)
  *      (3) Use of wc = hc = 1, followed by pixInvert() on the
@@ -1729,7 +1736,7 @@ l_uint32  *linemina, *linemaxa, *lined;
  *
  * \param[in]    pixs       8 bpp
  * \param[in]    halfsize   of square over which neighbors are averaged
- * \param[in]    pixacc     [optional] 32 bpp pix
+ * \param[in]    pixacc     [optional] 32 bpp pix, with the size of pixs
  * \return  pixd 1 bpp
  *
  * <pre>
@@ -1749,7 +1756,8 @@ l_uint32  *linemina, *linemaxa, *lined;
  *      (3) The size of the convolution kernel is (2 * halfsize + 1)
  *          on a side.  The halfsize parameter must be >= 1.
  *      (4) If accum pix is null, make one, use it, and destroy it
- *          before returning; otherwise, just use the input accum pix
+ *          before returning; otherwise, use the input accum pix, which
+ *          must have the size of pixs; NULL is returned if it does not.
  * </pre>
  */
 PIX *
