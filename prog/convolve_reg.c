@@ -221,10 +221,16 @@ L_REGPARAMS  *rp;
         }
     }
     pixacc = pixBlockconvAccum(pix1);
+    lept_stderr("******************************************************\n");
+    lept_stderr("* This error message is intentional                  *\n");
     pix2 = pixBlockconvGray(pixs, pixacc, 3, 5);
+    lept_stderr("******************************************************\n");
     regTestCompareValues(rp, 1, (pix2 == NULL) ? 1 : 0, 0.0);  /* 18 */
     pixDestroy(&pix2);
+    lept_stderr("******************************************************\n");
+    lept_stderr("* This error message is intentional                  *\n");
     pix2 = pixBlockconvGrayTile(pixs, pixacc, 3, 5);
+    lept_stderr("******************************************************\n");
     regTestCompareValues(rp, 1, (pix2 == NULL) ? 1 : 0, 0.0);  /* 19 */
     pixDestroy(&pix2);
     pixDestroy(&pixacc);
@@ -241,10 +247,16 @@ L_REGPARAMS  *rp;
         }
     }
     pixacc = pixBlockconvAccum(pix1);
+    lept_stderr("******************************************************\n");
+    lept_stderr("* This error message is intentional                  *\n");
     pix2 = pixBlocksum(pixs, pixacc, 4, 4);
+    lept_stderr("******************************************************\n");
     regTestCompareValues(rp, 1, (pix2 == NULL) ? 1 : 0, 0.0);  /* 20 */
     pixDestroy(&pix2);
+    lept_stderr("******************************************************\n");
+    lept_stderr("* These error messages are intentional               *\n");
     pix2 = pixBlockrank(pixs, pixacc, 4, 4, 0.5);
+    lept_stderr("******************************************************\n");
     regTestCompareValues(rp, 1, (pix2 == NULL) ? 1 : 0, 0.0);  /* 21 */
     pixDestroy(&pix2);
     pixDestroy(&pixacc);
