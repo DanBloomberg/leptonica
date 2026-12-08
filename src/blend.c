@@ -330,6 +330,8 @@ PIX       *pixc, *pix1, *pix2;
              * where p is a normalized value: p = pixval / 255.
              * Thus,
              *      p -->  p + f * (1 - 2 * p)
+             * When f = 0, p is unchanged.
+             * When f = 1, p is inverted: (p -> 1 - p)
              */
         for (i = 0; i < hc; i++) {
             if (i + y < 0  || i + y >= h) continue;
