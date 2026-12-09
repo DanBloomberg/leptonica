@@ -819,7 +819,8 @@ pixCompareBinary(PIX        *pix1,
                  l_float32  *pfract,
                  PIX       **ppixdiff)
 {
-l_int32   w, h, count;
+l_int32   w, h;
+l_int64   sum;
 PIX      *pixt;
 
     if (ppixdiff) *ppixdiff = NULL;
@@ -837,9 +838,14 @@ PIX      *pixt;
         pixt = pixXor(NULL, pix1, pix2);
     else  /* comptype == L_COMPARE_SUBTRACT) */
         pixt = pixSubtract(NULL, pix1, pix2);
-    pixCountPixels(pixt, &count, NULL);
+    if (!pixt)
+        return ERROR_INT("pixt not made", __func__, 1);
+    if (pixCountPixels64(pixt, &sum, NULL)) {
+        pixDestroy(&pixt);
+        return 1;
+    }
     pixGetDimensions(pix1, &w, &h, NULL);
-    *pfract = (l_float32)(count) / (l_float32)(w * h);
+    *pfract = (l_float32)((l_float64)sum / ((l_float64)w * h));
 
     if (ppixdiff)
         *ppixdiff = pixt;

@@ -1601,6 +1601,7 @@ LEPT_DLL extern l_ok pixZero ( PIX *pix, l_int32 *pempty );
 LEPT_DLL extern l_ok pixForegroundFraction ( PIX *pix, l_float32 *pfract );
 LEPT_DLL extern NUMA * pixaCountPixels ( const PIXA *pixa );
 LEPT_DLL extern l_ok pixCountPixels ( PIX *pixs, l_int32 *pcount, l_int32 *tab8 );
+LEPT_DLL extern l_ok pixCountPixels64 ( PIX *pixs, l_int64 *pcount, l_int32 *tab8 );
 LEPT_DLL extern l_ok pixCountPixelsInRect ( PIX *pixs, BOX *box, l_int32 *pcount, l_int32 *tab8 );
 LEPT_DLL extern NUMA * pixCountByRow ( PIX *pix, BOX *box );
 LEPT_DLL extern NUMA * pixCountByColumn ( PIX *pix, BOX *box );

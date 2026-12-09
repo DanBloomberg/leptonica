@@ -68,6 +68,7 @@
 #include <config_auto.h>
 #endif  /* HAVE_CONFIG_H */
 
+#include <limits.h>
 #include <math.h>
 #include "allheaders.h"
 #include "pix_internal.h"
@@ -413,6 +414,7 @@ boxaMakeAreaIndicator(BOXA     *boxa,
                       l_int32   relation)
 {
 l_int32  i, n, w, h, ival;
+l_int64  barea;
 NUMA    *na;
 
     if (!boxa)
@@ -427,11 +429,12 @@ NUMA    *na;
     for (i = 0; i < n; i++) {
         ival = 0;
         boxaGetBoxGeometry(boxa, i, NULL, NULL, &w, &h);
+        barea = (l_int64)w * h;
 
-        if ((relation == L_SELECT_IF_LT && w * h < area) ||
-            (relation == L_SELECT_IF_GT && w * h > area) ||
-            (relation == L_SELECT_IF_LTE && w * h <= area) ||
-            (relation == L_SELECT_IF_GTE && w * h >= area))
+        if ((relation == L_SELECT_IF_LT && barea < area) ||
+            (relation == L_SELECT_IF_GT && barea > area) ||
+            (relation == L_SELECT_IF_LTE && barea <= area) ||
+            (relation == L_SELECT_IF_GTE && barea >= area))
             ival = 1;
         numaAddNumber(na, ival);
     }
@@ -918,6 +921,8 @@ l_int32  n, x1, y1, x2, y2, x3, y3, x4, y4, x, y, xmax, ymax;
  *          all parameters in the returned box are 0.  This
  *          is not an error, because an empty boxa is valid and
  *          boxaGetExtent() is required for serialization.
+ *      (4) It is an error if the extent is too large to be represented
+ *          with l_int32 values.
  * </pre>
  */
 l_ok
@@ -926,7 +931,8 @@ boxaGetExtent(const BOXA  *boxa,
               l_int32     *ph,
               BOX        **pbox)
 {
-l_int32  i, n, x, y, w, h, xmax, ymax, xmin, ymin, found;
+l_int32  i, n, x, y, w, h, xmin, ymin, found;
+l_int64  xmax, ymax;
 
     if (!pw && !ph && !pbox)
         return ERROR_INT("no ptrs defined", __func__, 1);
@@ -937,8 +943,8 @@ l_int32  i, n, x, y, w, h, xmax, ymax, xmin, ymin, found;
         return ERROR_INT("boxa not defined", __func__, 1);
 
     n = boxaGetCount(boxa);
-    xmax = ymax = 0;
-    xmin = ymin = 100000000;
+    xmax = ymax = INT_MIN;
+    xmin = ymin = INT_MAX;
     found = FALSE;
     for (i = 0; i < n; i++) {
         boxaGetBoxGeometry(boxa, i, &x, &y, &w, &h);
@@ -947,15 +953,19 @@ l_int32  i, n, x, y, w, h, xmax, ymax, xmin, ymin, found;
         found = TRUE;
         xmin = L_MIN(xmin, x);
         ymin = L_MIN(ymin, y);
-        xmax = L_MAX(xmax, x + w);
-        ymax = L_MAX(ymax, y + h);
+        xmax = L_MAX(xmax, (l_int64)x + w);
+        ymax = L_MAX(ymax, (l_int64)y + h);
     }
     if (found == FALSE)  /* no valid boxes in boxa */
-        xmin = ymin = 0;
-    if (pw) *pw = xmax;
-    if (ph) *ph = ymax;
+        xmin = ymin = xmax = ymax = 0;
+    if (xmax > INT_MAX || ymax > INT_MAX ||
+        xmax - xmin > INT_MAX || ymax - ymin > INT_MAX)
+        return ERROR_INT("extent too large", __func__, 1);
+    if (pw) *pw = (l_int32)L_MAX(0, xmax);
+    if (ph) *ph = (l_int32)L_MAX(0, ymax);
     if (pbox)
-      *pbox = boxCreate(xmin, ymin, xmax - xmin, ymax - ymin);
+      *pbox = boxCreate(xmin, ymin, (l_int32)(xmax - xmin),
+                        (l_int32)(ymax - ymin));
 
     return 0;
 }
@@ -991,9 +1001,11 @@ boxaGetCoverage(const BOXA  *boxa,
                 l_int32      exactflag,
                 l_float32   *pfract)
 {
-l_int32  i, n, x, y, w, h, sum;
-BOX     *box, *boxc;
-PIX     *pixt;
+l_int32   i, n, x, y, w, h;
+l_ok      ret;
+l_int64   sum;
+BOX      *box, *boxc;
+PIX      *pixt;
 
     if (!pfract)
         return ERROR_INT("&fract not defined", __func__, 1);
@@ -1011,24 +1023,27 @@ PIX     *pixt;
             box = boxaGetBox(boxa, i, L_CLONE);
             if ((boxc = boxClipToRectangle(box, wc, hc)) != NULL) {
                 boxGetGeometry(boxc, NULL, NULL, &w, &h);
-                sum += w * h;
+                sum += (l_int64)w * h;
                 boxDestroy(&boxc);
             }
             boxDestroy(&box);
         }
     } else {  /* slower and exact */
-        pixt = pixCreate(wc, hc, 1);
+        if ((pixt = pixCreate(wc, hc, 1)) == NULL)
+            return ERROR_INT("pixt not made", __func__, 1);
         for (i = 0; i < n; i++) {
             box = boxaGetBox(boxa, i, L_CLONE);
             boxGetGeometry(box, &x, &y, &w, &h);
             pixRasterop(pixt, x, y, w, h, PIX_SET, NULL, 0, 0);
             boxDestroy(&box);
         }
-        pixCountPixels(pixt, &sum, NULL);
+        ret = pixCountPixels64(pixt, &sum, NULL);
         pixDestroy(&pixt);
+        if (ret)
+            return ERROR_INT("pixel count failed", __func__, 1);
     }
 
-    *pfract = (l_float32)sum / (l_float32)(wc * hc);
+    *pfract = (l_float32)((l_float64)sum / ((l_float64)wc * hc));
     return 0;
 }
 
@@ -1166,9 +1181,11 @@ l_int32  minx, miny, maxx, maxy, i, n, x, y;
     if (!boxa)
         return ERROR_INT("boxa not defined", __func__, 1);
 
-    minx = miny = 100000000;
-    maxx = maxy = 0;
-    n = boxaGetCount(boxa);
+    if ((n = boxaGetCount(boxa)) == 0)
+        return 0;
+
+    minx = miny = INT_MAX;
+    maxx = maxy = INT_MIN;
     for (i = 0; i < n; i++) {
         boxaGetBoxGeometry(boxa, i, &x, &y, NULL, NULL);
         if (x < minx)
