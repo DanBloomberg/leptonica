@@ -138,6 +138,9 @@
 #endif  /* HAVE_CONFIG_H */
 
 #include <string.h>
+#if defined(__aarch64__) && defined(__AARCH64EL__) && defined(__ARM_NEON)
+#include <arm_neon.h>
+#endif
 #include "allheaders.h"
 #include "pix_internal.h"
 
@@ -2517,7 +2520,16 @@ PIX       *pixd;
     for (i = 0; i < h; i++) {
         lines = datas + i * wpls;
         lined = datad + i * wpld;
-        for (j = 0; j < w; j++) {
+        j = 0;
+#if defined(__aarch64__) && defined(__AARCH64EL__) && defined(__ARM_NEON)
+        /* RGB words and 8 bpp rows both use most significant byte first. */
+        for (; j <= w - 16; j += 16) {
+            uint8x16x4_t rgba = vld4q_u8((const uint8_t *)(lines + j));
+            uint8x16_t plane = vrev32q_u8(rgba.val[3 - comp]);
+            vst1q_u8((uint8_t *)lined + j, plane);
+        }
+#endif
+        for (; j < w; j++) {
             val = GET_DATA_BYTE(lines + j, comp);
             SET_DATA_BYTE(lined, j, val);
         }
@@ -2581,7 +2593,25 @@ l_uint32  *datas, *datad;
     for (i = 0; i < h; i++) {
         lines = datas + i * wpls;
         lined = datad + i * wpld;
-        for (j = 0; j < w; j++) {
+        j = 0;
+#if defined(__aarch64__) && defined(__AARCH64EL__) && defined(__ARM_NEON)
+        /* Reverse each source word to obtain samples in pixel order.
+         * Widen the samples and insert them into the selected byte. */
+        int shift = 8 * (3 - comp);
+        uint32x4_t mask = vdupq_n_u32(255u << shift);
+        int32x4_t shifts = vdupq_n_s32(shift);
+        for (; j <= w - 8; j += 8) {
+            uint8x8_t bytes = vld1_u8((const uint8_t *)lines + j);
+            uint16x8_t samples = vmovl_u8(vrev32_u8(bytes));
+            uint32x4_t lo = vmovl_u16(vget_low_u16(samples));
+            uint32x4_t hi = vmovl_u16(vget_high_u16(samples));
+            lo = vbslq_u32(mask, vshlq_u32(lo, shifts), vld1q_u32(lined + j));
+            hi = vbslq_u32(mask, vshlq_u32(hi, shifts), vld1q_u32(lined + j + 4));
+            vst1q_u32(lined + j, lo);
+            vst1q_u32(lined + j + 4, hi);
+        }
+#endif
+        for (; j < w; j++) {
             srcbyte = GET_DATA_BYTE(lines, j);
             SET_DATA_BYTE(lined + j, comp, srcbyte);
         }
