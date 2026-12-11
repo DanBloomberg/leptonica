@@ -162,6 +162,18 @@
 #include <math.h>
 #include "allheaders.h"
 
+#if defined(__linux__) && defined(__AARCH64EL__) && !defined(__FAST_MATH__) && \
+    ((defined(__clang__) && __clang_major__ >= 17) || \
+     (!defined(__clang__) && defined(__GNUC__) && __GNUC__ >= 12))
+#include <arm_neon.h>
+#include <asm/hwcap.h>
+#include <fenv.h>
+#include <sys/auxv.h>
+#ifdef HWCAP_ASIMDDP
+#define LEPT_GRAY_DOTPROD 1
+#endif
+#endif
+
 /* ------- Set neutral point for min/max boost conversion to gray ------ */
    /* Call l_setNeutralBoostVal() to change this */
 static l_int32  var_NEUTRAL_BOOST_VAL = 180;
@@ -798,6 +810,33 @@ PIX  *pix1;
 }
 
 
+#ifdef LEPT_GRAY_DOTPROD
+/* For the default weights the rounded gray is (3R + 5G + 2B + 5) / 10.
+ * For 0 <= t <= 2555, (t * 3277) >> 15 is exactly floor(t / 10).
+ * The largest reciprocal error is 2555 / 163840, below the 0.1 gap.
+ * Leptonica stores R in the high byte and alpha in the low byte. */
+__attribute__((target("arch=armv8.2-a+dotprod"), noinline))
+static l_int32
+grayDotRow(const l_uint32 *src, l_uint32 *dst, l_int32 width)
+{
+    const uint8x16_t weights = vreinterpretq_u8_u32(vdupq_n_u32(0x03050200));
+    l_int32 x;
+    for (x = 0; width - x >= 16; x += 16) {
+        uint16x4_t gray[4];
+        for (int k = 0; k < 4; ++k) {
+            uint8x16_t rgb = vreinterpretq_u8_u32(vld1q_u32(src + x + 4 * k));
+            uint32x4_t t = vdotq_u32(vdupq_n_u32(5), rgb, weights);
+            gray[k] = vshrn_n_u32(vmulq_n_u32(t, 3277), 15);
+        }
+        uint8x16_t pixels = vcombine_u8(
+            vmovn_u16(vcombine_u16(gray[0], gray[1])),
+            vmovn_u16(vcombine_u16(gray[2], gray[3])));
+        vst1q_u8((l_uint8 *)dst + x, vrev32q_u8(pixels));
+    }
+    return x;
+}
+#endif
+
 /*!
  * \brief   pixConvertRGBToGray()
  *
@@ -832,6 +871,14 @@ PIX       *pixd;
 
         /* Make sure the sum of weights is 1.0; otherwise, you can get
          * overflow in the gray value. */
+#ifdef LEPT_GRAY_DOTPROD
+    const int use_dot = pixGetWidth(pixs) >= 16 &&
+                        rwt == 0.0f && gwt == 0.0f && bwt == 0.0f &&
+                        fegetround() == FE_TONEAREST &&
+                        L_RED_WEIGHT == 0.3f && L_GREEN_WEIGHT == 0.5f &&
+                        L_BLUE_WEIGHT == 0.2f &&
+                        (getauxval(AT_HWCAP) & HWCAP_ASIMDDP);
+#endif
     if (rwt == 0.0 && gwt == 0.0 && bwt == 0.0) {
         rwt = L_RED_WEIGHT;
         gwt = L_GREEN_WEIGHT;
@@ -858,7 +905,12 @@ PIX       *pixd;
     for (i = 0; i < h; i++) {
         lines = datas + i * wpls;
         lined = datad + i * wpld;
-        for (j = 0; j < w; j++) {
+        j = 0;
+#ifdef LEPT_GRAY_DOTPROD
+        if (use_dot)
+            j = grayDotRow(lines, lined, w);
+#endif
+        for (; j < w; j++) {
             word = *(lines + j);
             val = (l_int32)(rwt * ((word >> L_RED_SHIFT) & 0xff) +
                             gwt * ((word >> L_GREEN_SHIFT) & 0xff) +
