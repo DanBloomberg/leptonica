@@ -418,7 +418,9 @@ SARRAY     *sa1, *sa2, *sa3;
 
         /* Insert case string */
     casestr = sarrayToString(strcode->function, 0);
-    casestr[strlen(casestr) - 1] = '\0';
+    nbytes = strlen(casestr);
+    if (nbytes > 0)
+        casestr[nbytes - 1] = '\0';
     sarrayAddString(sa3, casestr, L_INSERT);
 
         /* End of function */

@@ -3120,14 +3120,14 @@ size_t  len1, len2, len3, len4;
     if ((newdir = (char *)LEPT_CALLOC(len3, 1)) == NULL)
         return (char *)ERROR_PTR("newdir not made", __func__, NULL);
     stringCat(newdir, len3, basedir);
-    if (newdir[len1 - 1] != '/')  /* add '/' if necessary */
+    if (len1 == 0 || newdir[len1 - 1] != '/')  /* add '/' if necessary */
         newdir[len1] = '/';
     if (subdirs[0] == '/')  /* add subdirs, stripping leading '/' */
         stringCat(newdir, len3, subdirs + 1);
     else
         stringCat(newdir, len3, subdirs);
     len4 = strlen(newdir);
-    if (newdir[len4 - 1] == '/')  /* strip trailing '/' */
+    if (len4 > 0 && newdir[len4 - 1] == '/')  /* strip trailing '/' */
         newdir[len4 - 1] = '\0';
 
     return newdir;
