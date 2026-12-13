@@ -3,8 +3,14 @@ name: cmake-win64
 on:
   push:
     branches: [ "master" ]
-    paths-ignore:
-      - '.github/*'
+    paths:
+      - '**.c'
+      - '**.h'
+      - '**/CMakeLists.txt'
+      - 'cmake/**'
+      # A positive path list also allows triggering on this workflow
+      # file itself, which is not possible with paths-ignore.
+      - '.github/workflows/cmake-win64.yml'
   pull_request:
     branches: [ "master" ]
   workflow_dispatch:
@@ -38,135 +44,146 @@ jobs:
              choco uninstall strawberryperl
 
       - name: Build and Install zlib-ng
-        shell: cmd
         run: |
+             $ErrorActionPreference = 'Stop'
+             $PSNativeCommandUseErrorActionPreference = $true
              git clone --depth 1 https://github.com/zlib-ng/zlib-ng.git
-             cd zlib-ng
+             Push-Location zlib-ng
              cmake -Bbuild -DCMAKE_PREFIX_PATH=${{env.ILOC}} -DCMAKE_INSTALL_PREFIX=${{env.ILOC}} -DBUILD_SHARED_LIBS=OFF -DZLIB_COMPAT=ON -DZLIB_ENABLE_TESTS=OFF -DINSTALL_UTILS=OFF
              cmake --build build --config Release --target install
-             cd ..
+             Pop-Location
 
       - name: Build and Install libpng
-        shell: cmd
         run: |
-             curl -sSL https://download.sourceforge.net/libpng/lpng1644.zip -o lpng1644.zip
-             unzip.exe -qq lpng1644.zip
-             cd lpng1644
+             $ErrorActionPreference = 'Stop'
+             $PSNativeCommandUseErrorActionPreference = $true
+             git clone --depth 1 -b v1.6.44 https://github.com/glennrp/libpng.git lpng1644
+             Push-Location lpng1644
              cmake -Bbuild -DCMAKE_BUILD_TYPE=Release -DCMAKE_PREFIX_PATH=${{env.ILOC}} -DCMAKE_INSTALL_PREFIX=${{env.ILOC}} -DPNG_TESTS=OFF -DPNG_SHARED=OFF
              cmake --build build --config Release --target install
-             cd ..
+             Pop-Location
 
       - name: Build and Install giflib
-        shell: cmd
         run: |
+             $ErrorActionPreference = 'Stop'
+             $PSNativeCommandUseErrorActionPreference = $true
              git clone --depth 1 https://github.com/xbmc/giflib.git
-             cd giflib
-             cmake -Bbuild -DCMAKE_PREFIX_PATH=${{env.ILOC}} -DCMAKE_INSTALL_PREFIX=${{env.ILOC}}
+             Push-Location giflib
+             # giflib still uses cmake_minimum_required(VERSION 3.2), which
+             # CMake >= 4 rejects; allow the old minimum version.
+             # The argument must be quoted so that PowerShell does not
+             # split it into two arguments at the "." in the value.
+             cmake -Bbuild -DCMAKE_PREFIX_PATH=${{env.ILOC}} -DCMAKE_INSTALL_PREFIX=${{env.ILOC}} "-DCMAKE_POLICY_VERSION_MINIMUM=3.5"
              cmake --build build --config Release --target install
-             cd ..
-             
+             Pop-Location
+
       - name: Build and Install libjpeg
-        shell: cmd
         run: |
+             $ErrorActionPreference = 'Stop'
+             $PSNativeCommandUseErrorActionPreference = $true
              git clone --depth 1 https://github.com/libjpeg-turbo/libjpeg-turbo.git
-             cd libjpeg-turbo
+             Push-Location libjpeg-turbo
              cmake -Bbuild -DCMAKE_BUILD_TYPE=Release -DCMAKE_PREFIX_PATH=${{env.ILOC}} -DCMAKE_INSTALL_PREFIX=${{env.ILOC}} -DWITH_TURBOJPEG=OFF
              cmake --build build --config Release --target install
-             cd ..
+             Pop-Location
 
       - name: Build and Install openjpeg
-        shell: cmd
         run: |
+             $ErrorActionPreference = 'Stop'
+             $PSNativeCommandUseErrorActionPreference = $true
              git clone --depth 1 https://github.com/uclouvain/openjpeg.git
-             cd openjpeg
-             cmake -Bbuild -DCMAKE_BUILD_TYPE=Release -DCMAKE_PREFIX_PATH=${{env.ILOC}} -DCMAKE_INSTALL_PREFIX=${{env.ILOC}}
+             Push-Location openjpeg
+             cmake -Bbuild -DCMAKE_PREFIX_PATH=${{env.ILOC}} -DCMAKE_INSTALL_PREFIX=${{env.ILOC}}
              cmake --build build --config Release --target install
-             cd ..
+             Pop-Location
 
       - name: Build and Install webp
-        shell: cmd
         run: |
+             $ErrorActionPreference = 'Stop'
+             $PSNativeCommandUseErrorActionPreference = $true
              git clone --depth 1 https://chromium.googlesource.com/webm/libwebp
-             cd libwebp
-             cmake -Bbuild -DCMAKE_BUILD_TYPE=Release -DCMAKE_PREFIX_PATH=${{env.ILOC}} -DCMAKE_INSTALL_PREFIX=${{env.ILOC}} -DBUILD_SHARED_LIBS=ON -DWEBP_BUILD_WEBP_JS=OFF -DWEBP_BUILD_ANIM_UTILS=OFF -DWEBP_BUILD_CWEBP=OFF -DWEBP_BUILD_DWEBP=OFF -DWEBP_BUILD_GIF2WEBP=OFF -DWEBP_BUILD_IMG2WEBP=OFF -DWEBP_BUILD_VWEBP=OFF -DWEBP_BUILD_WEBPMUX=OFF -DWEBP_BUILD_EXTRAS=OFF -DWEBP_BUILD_WEBP_JS=OFF
+             Push-Location libwebp
+             cmake -Bbuild -DCMAKE_BUILD_TYPE=Release -DCMAKE_PREFIX_PATH=${{env.ILOC}} -DCMAKE_INSTALL_PREFIX=${{env.ILOC}} -DBUILD_SHARED_LIBS=ON -DWEBP_BUILD_WEBP_JS=OFF -DWEBP_BUILD_ANIM_UTILS=OFF -DWEBP_BUILD_CWEBP=OFF -DWEBP_BUILD_DWEBP=OFF -DWEBP_BUILD_GIF2WEBP=OFF -DWEBP_BUILD_IMG2WEBP=OFF -DWEBP_BUILD_VWEBP=OFF -DWEBP_BUILD_WEBPMUX=OFF -DWEBP_BUILD_EXTRAS=OFF
              cmake --build build --config Release --target install
-             cd ..
+             Pop-Location
 
       - name: Build and Install jbigkit
-        shell: cmd
         run: |
+             $ErrorActionPreference = 'Stop'
+             $PSNativeCommandUseErrorActionPreference = $true
              git clone --depth 1 https://github.com/zdenop/jbigkit.git
-             cd jbigkit
+             Push-Location jbigkit
              cmake -Bbuild -DCMAKE_PREFIX_PATH=${{env.ILOC}} -DCMAKE_INSTALL_PREFIX=${{env.ILOC}} -DBUILD_PROGRAMS=OFF -DBUILD_TOOLS=OFF -DCMAKE_WARN_DEPRECATED=OFF
              cmake --build build --config Release --target install
-             cd ..
-             
+             Pop-Location
+
       - name: Build and Install zstd
-        shell: cmd
         run: |
+             $ErrorActionPreference = 'Stop'
+             $PSNativeCommandUseErrorActionPreference = $true
              git clone --depth 1 https://github.com/facebook/zstd.git
-             cd zstd\build\cmake
+             Push-Location zstd/build/cmake
              cmake -Bbuild -DCMAKE_PREFIX_PATH=${{env.ILOC}} -DCMAKE_INSTALL_PREFIX=${{env.ILOC}}
              cmake --build build --config Release --target install
-             cd ../../..
+             Pop-Location
 
       - name: Build and Install lzma
-        shell: cmd
         run: |
-             ; curl -sSL https://sourceforge.net/projects/lzmautils/files/xz-5.4.3.tar.zst/download -o xz-5.4.5.tar.zst
-             ; zstd -d xz-5.4.5.tar.zst
-             ; tar xf  xz-5.4.5.tar
-             ; cd xz-5.4.5
+             $ErrorActionPreference = 'Stop'
+             $PSNativeCommandUseErrorActionPreference = $true
              git clone --depth 1 https://github.com/tukaani-project/xz.git
-             cd xz
+             Push-Location xz
              cmake -Bbuild -DCMAKE_PREFIX_PATH=${{env.ILOC}} -DCMAKE_INSTALL_PREFIX=${{env.ILOC}} -DBUILD_TESTING=OFF -DBUILD_SHARED_LIBS=ON
              cmake --build build --config Release --target install
-             cd ..
+             Pop-Location
 
       - name: Build and Install libdeflate
-        shell: cmd
         run: |
+             $ErrorActionPreference = 'Stop'
+             $PSNativeCommandUseErrorActionPreference = $true
              git clone --depth 1 https://github.com/ebiggers/libdeflate.git
-             cd libdeflate
+             Push-Location libdeflate
              cmake -Bbuild -DCMAKE_BUILD_TYPE=Release -DCMAKE_PREFIX_PATH=${{env.ILOC}} -DCMAKE_INSTALL_PREFIX=${{env.ILOC}}
              cmake --build build --config Release --target install
-             cd ..
+             Pop-Location
 
       - name: Build and Install lerc
-        shell: cmd
         run: |
+             $ErrorActionPreference = 'Stop'
+             $PSNativeCommandUseErrorActionPreference = $true
              git clone --depth 1 https://github.com/Esri/lerc.git
-             cd lerc
+             Push-Location lerc
              cmake -Bbuild -DCMAKE_PREFIX_PATH=${{env.ILOC}} -DCMAKE_INSTALL_PREFIX=${{env.ILOC}}
              cmake --build build --config Release --target install
-             cd ..
+             Pop-Location
 
       - name: Build and Install libtiff
-        shell: cmd
         run: |
+             $ErrorActionPreference = 'Stop'
+             $PSNativeCommandUseErrorActionPreference = $true
              git clone --depth 1 https://gitlab.com/libtiff/libtiff.git
-             cd libtiff
+             Push-Location libtiff
              cmake -Bbuild_cmake -DCMAKE_BUILD_TYPE=Release -DCMAKE_PREFIX_PATH=${{env.ILOC}} -DCMAKE_INSTALL_PREFIX=${{env.ILOC}} -Dtiff-tools=OFF -Dtiff-tests=OFF -Dtiff-contrib=OFF -Dtiff-docs=OFF
              cmake --build build_cmake --config Release --target install
-             cd ..
+             Pop-Location
 
       - name: Build and Install leptonica
-        shell: cmd
         run: |
+             $ErrorActionPreference = 'Stop'
+             $PSNativeCommandUseErrorActionPreference = $true
              cmake -Bbuild -DCMAKE_BUILD_TYPE=Release -DCMAKE_PREFIX_PATH=${{env.ILOC}} -DCMAKE_INSTALL_PREFIX=${{env.ILOC}} -DSW_BUILD=OFF -DBUILD_PROG=OFF -DBUILD_SHARED_LIBS=ON -DBUILD_PROG=ON
              cmake --build build --config Release --target install
 
       - name: Test leptonica
-        shell: cmd
         run: |
-          echo "Testing leptonica..."
-          ${{env.ILOC}}/bin/fileinfo ${GITHUB_WORKSPACE}/prog/test-rgb.png
+             $ErrorActionPreference = 'Stop'
+             $PSNativeCommandUseErrorActionPreference = $true
+             & "${env:ILOC}/bin/fileinfo" "${env:GITHUB_WORKSPACE}/prog/test-rgb.png"
 
       - name: Remove not needed tools
-        shell: cmd
-        run: >
-             rm -Rf ${{env.ILOC}}/bin/*.exe
-             
+        run: |
+             Remove-Item -Recurse -Force "${env:ILOC}/bin/*.exe"
+
       - name: Upload Build Results
         uses: actions/upload-artifact@v7
         with:
