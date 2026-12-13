@@ -119,6 +119,8 @@ l_int32        outsize, i, j, index, linecount;
         return (char *)ERROR_PTR("inarray not defined", __func__, NULL);
     if (insize <= 0)
         return (char *)ERROR_PTR("insize not > 0", __func__, NULL);
+    if (insize > 1580000000)
+        return (char *)ERROR_PTR("insize too large", __func__, NULL);
 
         /* The output array is padded to a multiple of 4 bytes, not
          * counting the newlines.  We just need to allocate a large
@@ -364,6 +366,8 @@ size_t   outindex;
         return (char *)ERROR_PTR("inarray not defined", __func__, NULL);
     if (insize <= 0)
         return (char *)ERROR_PTR("insize not > 0", __func__, NULL);
+    if (insize > 1665000000)
+        return (char *)ERROR_PTR("insize too large", __func__, NULL);
 
         /* Accumulate results in char array */
     maxsize = (l_int32)(80. + (insize * 5. / 4.) *
@@ -499,6 +503,8 @@ l_uint32    oword;
         return (l_uint8 *)ERROR_PTR("inarray not defined", __func__, NULL);
     if (insize <= 0)
         return (l_uint8 *)ERROR_PTR("insize not > 0", __func__, NULL);
+    if (insize > 536870891)
+        return (l_uint8 *)ERROR_PTR("insize too large", __func__, NULL);
 
         /* Accumulate results in outa.  Each 'z' input char expands
          * to 4 output bytes, so allocate for that worst case. */
