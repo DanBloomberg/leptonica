@@ -128,8 +128,15 @@ if(NOT SW_BUILD)
         set(pkgs_private "${pkgs_private} libwebpmux")
         set(HAVE_LIBWEBP_ANIM 1)
       endif()
-      include_directories(${WebP_INCLUDE_DIR})
-      include_directories(${WebP_MUX_INCLUDE_DIR})
+      if(NOT TARGET WebP::webp)
+        # Include directories are only known from the find_path() calls
+        # above when WebP is not found via its CMake config files. With
+        # CMake-config WebP they are provided by the imported targets,
+        # and WebP_INCLUDE_DIR/WebP_MUX_INCLUDE_DIR may still hold stale
+        # cache values ("NOTFOUND") from a failed or partial configure.
+        include_directories(${WebP_INCLUDE_DIR})
+        include_directories(${WebP_MUX_INCLUDE_DIR})
+      endif()
       message(STATUS "Found WebP: ${WebP_LIBRARIES} (${WebP_VERSION})")
     else()
       if(STRICT_CONF)

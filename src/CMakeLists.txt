@@ -41,7 +41,17 @@ endif()
 
 if(NOT SW_BUILD)
   if(ENABLE_GIF AND GIF_LIBRARIES)
-    target_include_directories(leptonica PRIVATE ${GIF_INCLUDE_DIR})
+    # find_package(GIF) does not set an include directory; a stale cache
+    # entry from a failed or partial configure may leave GIF_INCLUDE_DIR
+    # unset (or "NOTFOUND"), which would break the build.
+    if(NOT GIF_INCLUDE_DIR OR GIF_INCLUDE_DIR MATCHES "NOTFOUND")
+      # Clear a possibly stale cache entry before searching again.
+      unset(GIF_INCLUDE_DIR CACHE)
+      find_path(GIF_INCLUDE_DIR NAMES gif_lib.h)
+    endif()
+    if(GIF_INCLUDE_DIR AND NOT GIF_INCLUDE_DIR MATCHES "NOTFOUND")
+      target_include_directories(leptonica PRIVATE ${GIF_INCLUDE_DIR})
+    endif()
     target_link_libraries(leptonica PRIVATE ${GIF_LIBRARIES})
   endif()
   if(ENABLE_JPEG AND JPEG_LIBRARIES)
@@ -57,7 +67,25 @@ if(NOT SW_BUILD)
     target_link_libraries(leptonica PRIVATE ${PNG_LIBRARIES})
   endif()
   if(ENABLE_TIFF AND TIFF_LIBRARIES)
-    target_include_directories(leptonica PRIVATE ${TIFF_INCLUDE_DIR})
+    # TIFF_INCLUDE_DIRS is set by find_package(TIFF) both when the package is
+    # found via its CMake config files (e.g. libtiff built from source, as in
+    # the cmake-win64 workflow) and via CMake's FindTIFF module. A stale cache
+    # entry from a failed or partial configure may leave the variables unset
+    # (or "NOTFOUND"), so refresh them before use.
+    if(NOT TIFF_INCLUDE_DIRS OR TIFF_INCLUDE_DIRS MATCHES "NOTFOUND")
+      find_package(TIFF)
+    endif()
+    if(NOT TIFF_INCLUDE_DIRS OR TIFF_INCLUDE_DIRS MATCHES "NOTFOUND")
+      # Clear possibly stale cache entries before searching again.
+      unset(TIFF_INCLUDE_DIR CACHE)
+      find_path(TIFF_INCLUDE_DIR NAMES tiffio.h)
+      if(TIFF_INCLUDE_DIR AND NOT TIFF_INCLUDE_DIR MATCHES "NOTFOUND")
+        set(TIFF_INCLUDE_DIRS "${TIFF_INCLUDE_DIR}")
+      endif()
+    endif()
+    if(TIFF_INCLUDE_DIRS AND NOT TIFF_INCLUDE_DIRS MATCHES "NOTFOUND")
+      target_include_directories(leptonica PRIVATE ${TIFF_INCLUDE_DIRS})
+    endif()
     target_link_libraries(leptonica PRIVATE ${TIFF_LIBRARIES})
   endif()
   if(ENABLE_WEBP AND WebP_LIBRARIES)
