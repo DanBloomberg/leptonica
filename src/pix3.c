@@ -116,6 +116,7 @@
 #include <string.h>
 #include <math.h>
 #include "allheaders.h"
+#include <limits.h>
 
 static BOXA *findTileRegionsForSearch(BOX *box, l_int32 w, l_int32 h,
                                       l_int32 searchdir, l_int32 mindist,
@@ -1885,7 +1886,7 @@ PIX      *pix;
  * \brief   pixCountPixels()
  *
  * \param[in]    pixs     1 bpp
- * \param[out]   pcount   count of ON pixels
+ * \param[out]   pcount   count of ON pixels; returns 0 on error
  * \param[in]    tab8     [optional] 8-bit pixel lookup table
  * \return  0 if OK; 1 on error
  */
@@ -1896,8 +1897,9 @@ pixCountPixels(PIX      *pixs,
 {
 l_uint32   endmask;
 l_int32    w, h, wpl, i, j;
-l_int32    fullwords, endbits, sum;
+l_int32    fullwords, endbits;
 l_int32   *tab;
+l_uint64   sum;
 l_uint32  *data;
 
     if (!pcount)
@@ -1935,9 +1937,13 @@ l_uint32  *data;
             }
         }
     }
-    *pcount = sum;
-
     if (!tab8) LEPT_FREE(tab);
+    
+    if (sum > INT_MAX) {
+        L_ERROR("too many ON pixels; more than INT_MAX: %ull\n", __func__, sum);
+        return 1;
+    }
+    *pcount = (l_int32)sum;
     return 0;
 }
 
@@ -1957,7 +1963,7 @@ pixCountPixelsInRect(PIX      *pixs,
                      l_int32  *pcount,
                      l_int32  *tab8)
 {
-l_int32  w, h, bx, by, bw, bh;
+l_int32  w, h, bx, by, bw, bh, ret;
 BOX     *box1;
 PIX     *pix1;
 
@@ -1974,13 +1980,17 @@ PIX     *pix1;
         boxGetGeometry(box1, &bx, &by, &bw, &bh);
         pix1 = pixCreate(bw, bh, 1);
         pixRasterop(pix1, 0, 0, bw, bh, PIX_SRC, pixs, bx, by);
-        pixCountPixels(pix1, pcount, tab8);
+        ret = pixCountPixels(pix1, pcount, tab8);
         pixDestroy(&pix1);
         boxDestroy(&box1);
     } else {
-        pixCountPixels(pixs, pcount, tab8);
+        ret = pixCountPixels(pixs, pcount, tab8);
     }
 
+    if (ret) {
+        *pcount = 0;
+        return ERROR_INT("failure to count pixels", __func__, 1);
+    }
     return 0;
 }
 
