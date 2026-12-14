@@ -71,6 +71,14 @@ set(leptonica_INSTALL_CMAKE_DIR
     "${CMAKE_INSTALL_LIBDIR}/cmake/leptonica"
     CACHE STRING "Install destination for CMake package files")
 
+# Library directory for lept.pc. CMAKE_INSTALL_LIBDIR can be lib, lib64,
+# lib/<triplet> or an absolute path.
+if(IS_ABSOLUTE "${CMAKE_INSTALL_LIBDIR}")
+  set(pc_libdir "${CMAKE_INSTALL_LIBDIR}")
+else()
+  set(pc_libdir "\${prefix}/${CMAKE_INSTALL_LIBDIR}")
+endif()
+
 include(LeptonicaFunc)
 
 if(NOT SW_BUILD)

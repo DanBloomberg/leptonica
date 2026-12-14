@@ -1,6 +1,6 @@
 prefix=@CMAKE_INSTALL_PREFIX@
-exec_prefix=${prefix}/bin
-libdir=${prefix}/lib
+exec_prefix=${prefix}
+libdir=@pc_libdir@
 includedir=${prefix}/include
 
 Name: @leptonica_NAME@
