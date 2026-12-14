@@ -83,6 +83,7 @@
 #include <config_auto.h>
 #endif  /* HAVE_CONFIG_H */
 
+#include <limits.h>
 #include "allheaders.h"
 #include "pix_internal.h"
 
@@ -808,7 +809,7 @@ BOX     *boxo;
 
     boxGetGeometry(box2, NULL, NULL, &w2, &h2);
     boxGetGeometry(boxo, NULL, NULL, &w, &h);
-    *pfract = (l_float32)(w * h) / (l_float32)(w2 * h2);
+    *pfract = (l_float32)(((l_float64)w * h) / ((l_float64)w2 * h2));
     boxDestroy(&boxo);
     return 0;
 }
@@ -820,6 +821,12 @@ BOX     *boxo;
  * \param[in]    box1, box2
  * \param[out]   parea       the number of pixels in the overlap
  * \return  0 if OK, 1 on error.
+ *
+ * <pre>
+ * Notes:
+ *      (1) It is an error if the overlap area is too large to be
+ *          returned as an l_int32; in that case, %area is returned as 0.
+ * </pre>
  */
 l_ok
 boxOverlapArea(const BOX  *box1,
@@ -827,6 +834,7 @@ boxOverlapArea(const BOX  *box1,
                l_int32    *parea)
 {
 l_int32  w, h, valid1, valid2;
+l_int64  area;
 BOX     *box;
 
     if (!parea)
@@ -843,8 +851,11 @@ BOX     *box;
         return 0;
 
     boxGetGeometry(box, NULL, NULL, &w, &h);
-    *parea = w * h;
     boxDestroy(&box);
+    area = (l_int64)w * h;
+    if (area > INT_MAX)
+        return ERROR_INT("overlap area too large", __func__, 1);
+    *parea = (l_int32)area;
     return 0;
 }
 
