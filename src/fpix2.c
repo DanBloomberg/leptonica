@@ -1638,7 +1638,9 @@ fpixRasterop(FPIX    *fpixd,
              l_int32  sx,
              l_int32  sy)
 {
-l_int32     fsw, fsh, fdw, fdh, dhangw, shangw, dhangh, shangh;
+l_int64     dx64, dy64, dw64, dh64, sx64, sy64;
+l_int64     dhangw, shangw, dhangh, shangh;
+l_int32     fsw, fsh, fdw, fdh;
 l_int32     i, j, wpls, wpld;
 l_float32  *datas, *datad, *lines, *lined;
 
@@ -1648,50 +1650,70 @@ l_float32  *datas, *datad, *lines, *lined;
         return ERROR_INT("fpixd not defined", __func__, 1);
 
     /* -------------------------------------------------------- *
-     *      Clip to maximum rectangle with both src and dest    *
+     *   Clip to maximum rectangle within both src and dest     *
+     * -------------------------------------------------------- *
+     *   Do the clipping with 64-bit integers, without adding   *
+     *   the location to the size, so that a rectangle that     *
+     *   extends far outside the image cannot wrap around and   *
+     *   skip clipping (same fix as rasteropLow() in #875).     *
      * -------------------------------------------------------- */
     fpixGetDimensions(fpixs, &fsw, &fsh);
     fpixGetDimensions(fpixd, &fdw, &fdh);
 
+    dx64 = dx;
+    dy64 = dy;
+    dw64 = dw;
+    dh64 = dh;
+    sx64 = sx;
+    sy64 = sy;
+
         /* First clip horizontally (sx, dx, dw) */
-    if (dx < 0) {
-        sx -= dx;  /* increase sx */
-        dw += dx;  /* reduce dw */
-        dx = 0;
+    if (dx64 < 0) {
+        sx64 -= dx64;  /* increase sx */
+        dw64 += dx64;  /* reduce dw */
+        dx64 = 0;
     }
-    if (sx < 0) {
-        dx -= sx;  /* increase dx */
-        dw += sx;  /* reduce dw */
-        sx = 0;
+    if (sx64 < 0) {
+        dx64 -= sx64;  /* increase dx */
+        dw64 += sx64;  /* reduce dw */
+        sx64 = 0;
     }
-    dhangw = dx + dw - fdw;  /* rect overhang of dest to right */
+    dhangw = dx64 + dw64 - fdw;  /* rect overhang of dest to right */
     if (dhangw > 0)
-        dw -= dhangw;  /* reduce dw */
-    shangw = sx + dw - fsw;   /* rect overhang of src to right */
+        dw64 -= dhangw;  /* reduce dw */
+    shangw = sx64 + dw64 - fsw;   /* rect overhang of src to right */
     if (shangw > 0)
-        dw -= shangw;  /* reduce dw */
+        dw64 -= shangw;  /* reduce dw */
 
         /* Then clip vertically (sy, dy, dh) */
-    if (dy < 0) {
-        sy -= dy;  /* increase sy */
-        dh += dy;  /* reduce dh */
-        dy = 0;
+    if (dy64 < 0) {
+        sy64 -= dy64;  /* increase sy */
+        dh64 += dy64;  /* reduce dh */
+        dy64 = 0;
     }
-    if (sy < 0) {
-        dy -= sy;  /* increase dy */
-        dh += sy;  /* reduce dh */
-        sy = 0;
+    if (sy64 < 0) {
+        dy64 -= sy64;  /* increase dy */
+        dh64 += sy64;  /* reduce dh */
+        sy64 = 0;
     }
-    dhangh = dy + dh - fdh;  /* rect overhang of dest below */
+    dhangh = dy64 + dh64 - fdh;  /* rect overhang of dest below */
     if (dhangh > 0)
-        dh -= dhangh;  /* reduce dh */
-    shangh = sy + dh - fsh;  /* rect overhang of src below */
+        dh64 -= dhangh;  /* reduce dh */
+    shangh = sy64 + dh64 - fsh;  /* rect overhang of src below */
     if (shangh > 0)
-        dh -= shangh;  /* reduce dh */
+        dh64 -= shangh;  /* reduce dh */
 
         /* if clipped entirely, quit */
-    if ((dw <= 0) || (dh <= 0))
+    if ((dw64 <= 0) || (dh64 <= 0))
         return 0;
+
+        /* After clipping all coordinates are within the images */
+    dx = (l_int32)dx64;
+    dy = (l_int32)dy64;
+    dw = (l_int32)dw64;
+    dh = (l_int32)dh64;
+    sx = (l_int32)sx64;
+    sy = (l_int32)sy64;
 
     /* -------------------------------------------------------- *
      *                    Copy block of data                    *
