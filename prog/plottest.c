@@ -62,10 +62,10 @@ int main(int    argc,
          char **argv)
 {
 char      *str1, *str2, *pngname;
-l_int32    i;
+l_int32    i, found;
 size_t     size1, size2;
 l_float32  x, y1, y2, pi;
-GPLOT     *gplot1, *gplot2, *gplot3, *gplot4, *gplot5;
+GPLOT     *gplot1, *gplot2, *gplot3, *gplot4, *gplot5, *gplot6;
 NUMA      *nax, *nay1, *nay2;
 
     if (argc != 1)
@@ -121,6 +121,23 @@ NUMA      *nax, *nay1, *nay2;
         lept_stderr("Error: str1 != str2\n");
     else
         lept_stderr("Correct: str1 == str2\n");
+    lept_free(str1);
+    lept_free(str2);
+
+        /* Each plot style in the file indexes gplotstylenames[] when the
+         * command file is made, so one out of range must be rejected. */
+    str1 = (char *)l_binaryRead("/tmp/lept/plot/plot1.gp", &size1);
+    str2 = stringReplaceSubstr(str1, "  [0] = 0.000000",
+                               "  [0] = 7.000000", NULL, &found);
+    l_binaryWrite("/tmp/lept/plot/plot3.gp", "w", str2, strlen(str2));
+    if (!found)
+        lept_stderr("Error: no plot style found in plot1.gp\n");
+    else if ((gplot6 = gplotRead("/tmp/lept/plot/plot3.gp")) != NULL) {
+        lept_stderr("Error: plot style 7 was accepted\n");
+        gplotDestroy(&gplot6);
+    } else {
+        lept_stderr("Correct: plot style 7 was rejected\n");
+    }
     lept_free(str1);
     lept_free(str2);
 

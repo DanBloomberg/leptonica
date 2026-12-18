@@ -561,6 +561,8 @@ FILE    *fp;
         plotlabel = sarrayGetString(gplot->plotlabels, i, L_NOCOPY);
         dataname = sarrayGetString(gplot->datanames, i, L_NOCOPY);
         numaGetIValue(gplot->plotstyles, i, &plotstyle);
+        if (plotstyle < 0 || plotstyle >= NUM_GPLOT_STYLES)
+            return ERROR_INT("invalid plotstyle", __func__, 1);
         if (nplots == 1) {
             snprintf(buf, Bufsize, "plot '%s' title '%s' %s",
                      dataname, plotlabel, gplotstylenames[plotstyle]);
@@ -1208,6 +1210,7 @@ gplotRead(const char  *filename)
 char     buf[Bufsize];
 char    *rootname, *title, *xlabel, *ylabel;
 l_int32  outformat, version, ignore;
+l_int32  i, nstyles, plotstyle;
 FILE    *fp;
 GPLOT   *gplot;
 
@@ -1290,6 +1293,19 @@ GPLOT   *gplot;
     gplot->plotlabels = sarrayReadStream(fp);
     ignore = fscanf(fp, "\nPlot styles:");
     gplot->plotstyles = numaReadStream(fp);
+
+        /* Each plot style indexes gplotstylenames[] when the command
+         * file is generated, so reject a file with one out of range. */
+    nstyles = numaGetCount(gplot->plotstyles);
+    for (i = 0; i < nstyles; i++) {
+        numaGetIValue(gplot->plotstyles, i, &plotstyle);
+        if (plotstyle < 0 || plotstyle >= NUM_GPLOT_STYLES) {
+            gplotDestroy(&gplot);
+            fclose(fp);
+            return (GPLOT *)ERROR_PTR_1("invalid plot style", filename,
+                                        __func__, NULL);
+        }
+    }
 
     ignore = fscanf(fp, "Number of plots: %d\n", &gplot->nplots);
     ignore = fscanf(fp, "Output file name: %511s\n", buf);  /* Bufsize - 1 */
