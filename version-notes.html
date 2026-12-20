@@ -97,9 +97,9 @@ They are <i>not</i> a complete listing of the modifications.
         * Use of pdfimages for operations on pdfs that are not necessarily
           page images (e.g., photos).
         * Use adaptive threshold for determining skew in pixCleanImage().
-        * Fix for findFileFormatBuffer(): require the tiff version number
-          42 in the header to distinguish a tiff file from a text file
-          starting with "II" or "MM".
+        * Fix for findFileFormatBuffer(): check more than the 2-byte id
+          of tiff, bmp and pnm files to distinguish them from a text file
+          starting with "II", "MM", "BM" or "P1" to "P7".
         * Check return values from fseek/ftell in file-positioning helpers
         * Source files changed for reasons other than const-ing input ptrs:
              adaptmap.c, allheaders.h, bbuffer.c, blend.c, bmf.c, bmpio.c,

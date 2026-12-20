@@ -75,6 +75,7 @@
 #include <config_auto.h>
 #endif  /* HAVE_CONFIG_H */
 
+#include <ctype.h>
 #include <string.h>
 #include "allheaders.h"
 
@@ -653,12 +654,17 @@ l_int32  format;
  *          the compressed data stream, which are stored in memory.
  *      (2) For tiff files, this returns IFF_TIFF.  The specific tiff
  *          compression is then determined using findTiffCompression().
+ *      (3) The 2-byte ids for bmp ("BM"), pnm ("P1" to "P7") and tiff
+ *          ("II", "MM") can also be the start of a text file, such as a
+ *          list of image file names.  Some of the bytes that follow
+ *          are tested to avoid identifying a text file as an image.
  * </pre>
  */
 l_ok
 findFileFormatBuffer(const l_uint8  *buf,
                      l_int32        *pformat)
 {
+l_int32   i;
 l_uint16  twobytepw;
 
     if (!pformat)
@@ -667,44 +673,41 @@ l_uint16  twobytepw;
     if (!buf)
         return ERROR_INT("byte buffer not defined", __func__, 0);
 
-        /* Check the bmp and tiff 4-byte header ids.  For tiff, the
-         * 2-byte byte-order marker is followed by version number 42
-         * in the appropriate byte order.  This ensures that a text
-         * file starting with "II" or "MM" is not misdetected as tiff. */
+        /* Check the bmp 2-byte header id.  It is followed by the file
+         * size, two reserved fields and the low half of the offset to
+         * the image data.  For a valid bmp, at least one of these bytes
+         * is a control character that is not expected in a text file. */
     ((char *)(&twobytepw))[0] = buf[0];
     ((char *)(&twobytepw))[1] = buf[1];
 
     if (convertOnBigEnd16(twobytepw) == BMP_ID) {
-        *pformat = IFF_BMP;
-        return 0;
+        for (i = 2; i < 12; i++) {
+            if (buf[i] < 0x20 && !isspace(buf[i])) {
+                *pformat = IFF_BMP;
+                return 0;
+            }
+        }
     }
 
-    if ((twobytepw == TIFF_BIGEND_ID && buf[2] == 0 && buf[3] == 42) ||
-        (twobytepw == TIFF_LITTLEEND_ID && buf[2] == 42 && buf[3] == 0)) {
+        /* Check the tiff 4-byte header ids.  The 2-byte byte-order
+         * marker is followed by the version number in that byte order,
+         * which is 42 for tiff and 43 for BigTIFF. */
+    if ((twobytepw == TIFF_BIGEND_ID &&
+         buf[2] == 0 && (buf[3] == 42 || buf[3] == 43)) ||
+        (twobytepw == TIFF_LITTLEEND_ID &&
+         (buf[2] == 42 || buf[2] == 43) && buf[3] == 0)) {
         *pformat = IFF_TIFF;
         return 0;
     }
 
-        /* Check for the p*m 2-byte header ids */
-    if ((buf[0] == 'P' && buf[1] == '4') || /* newer packed */
-        (buf[0] == 'P' && buf[1] == '1')) {  /* old ASCII format */
-        *pformat = IFF_PNM;
-        return 0;
-    }
-
-    if ((buf[0] == 'P' && buf[1] == '5') || /* newer */
-        (buf[0] == 'P' && buf[1] == '2')) {  /* old */
-        *pformat = IFF_PNM;
-        return 0;
-    }
-
-    if ((buf[0] == 'P' && buf[1] == '6') || /* newer */
-        (buf[0] == 'P' && buf[1] == '3')) {  /* old */
-        *pformat = IFF_PNM;
-        return 0;
-    }
-
-    if (buf[0] == 'P' && buf[1] == '7') {  /* new arbitrary (PAM) */
+        /* Check for the p*m 2-byte header ids:
+         *    P1, P2, P3:  old ASCII format for pbm, pgm and ppm
+         *    P4, P5, P6:  newer packed format for pbm, pgm and ppm
+         *    P7:          new arbitrary (PAM)
+         * The id must be followed by white space.  A comment which starts
+         * immediately is also allowed, because the pnm reader accepts it. */
+    if (buf[0] == 'P' && buf[1] >= '1' && buf[1] <= '7' &&
+        (isspace(buf[2]) || buf[2] == '#')) {
         *pformat = IFF_PNM;
         return 0;
     }
