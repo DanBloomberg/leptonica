@@ -64,7 +64,6 @@
 #endif /* HAVE_CONFIG_H */
 
 #include "allheaders.h"
-#include <string.h>
 
 #define   BMP_FILE             "test1.bmp"
 #define   FILE_1BPP            "feyn.tif"
@@ -95,6 +94,44 @@ static const char *get_tiff_compression_name(l_int32 format);
 
 LEPT_DLL extern const char *ImageFileFormatExtensions[];
 
+    /* Start of text files which must not be identified as images */
+static const char  *textheaders[] = {
+    "MM11_YP_FMPS_M",
+    "II11_YP_FMPS_M",
+    "BM8XC7SN-page-1.png",
+    "BM.png\nBM2.png\n",
+    "BM\r\na.png\r\nb.png",
+    "P18XC7SN-page-1.png",
+    "P28XC7SN-page-1.png",
+    "P38XC7SN-page-1.png",
+    "P48XC7SN-page-1.png",
+    "P58XC7SN-page-1.png",
+    "P6-page-1.png",
+    "P7.png\nP8.png\n"};
+
+    /* First 12 bytes of image files */
+static const struct {
+    l_uint8  data[12];
+    l_int32  format;
+} imageheaders[] = {
+        /* tiff and BigTIFF, little- and big-endian */
+    {{'I', 'I', 42, 0, 8, 0, 0, 0, 0, 0, 0, 0}, IFF_TIFF},
+    {{'M', 'M', 0, 42, 0, 0, 0, 8, 0, 0, 0, 0}, IFF_TIFF},
+    {{'I', 'I', 43, 0, 8, 0, 0, 0, 16, 0, 0, 0}, IFF_TIFF},
+    {{'M', 'M', 0, 43, 0, 8, 0, 0, 0, 0, 0, 0}, IFF_TIFF},
+        /* bmp; the second has large size and non-zero reserved fields */
+    {{'B', 'M', 0x0e, 0x78, 0, 0, 0, 0, 0, 0, 0x3e, 0}, IFF_BMP},
+    {{'B', 'M', 'a', 'a', 'a', 'a', 'a', 'a', 'a', 'a', 0x36, 4}, IFF_BMP},
+        /* pnm */
+    {{'P', '1', '\n', '8', ' ', '8', '\n', '1', ' ', '0', ' ', '1'}, IFF_PNM},
+    {{'P', '2', ' ', '8', ' ', '8', ' ', '2', '5', '5', '\n', '1'}, IFF_PNM},
+    {{'P', '3', '\t', '8', ' ', '8', ' ', '2', '5', '5', '\n', '1'}, IFF_PNM},
+    {{'P', '4', '\r', '\n', '8', ' ', '8', '\n', 0, 0, 0, 0}, IFF_PNM},
+    {{'P', '5', '\n', '#', ' ', 'a', '\n', '8', ' ', '8', ' ', '2'}, IFF_PNM},
+    {{'P', '6', '#', ' ', 'a', '\n', '8', ' ', '8', ' ', '2', '5'}, IFF_PNM},
+    {{'P', '6', '\n', '8', ' ', '8', '\n', '2', '5', '5', '\n', 0}, IFF_PNM},
+    {{'P', '7', '\n', 'W', 'I', 'D', 'T', 'H', ' ', '8', '\n', 'H'}, IFF_PNM}};
+
 int main(int    argc,
          char **argv)
 {
@@ -102,7 +139,7 @@ char          psname[256];
 char         *tempname;
 l_uint8      *data;
 l_int32       i, d, n, success, failure, same;
-l_int32       w, h, bps, spp, iscmap, res;
+l_int32       w, h, bps, spp, iscmap, res, format;
 size_t        size, nbytes;
 PIX          *pix1, *pix2, *pix3, *pix4, *pix5, *pix6, *pix8, *pix16, *pix32;
 PIX          *pix, *pixt, *pixd;
@@ -658,26 +695,23 @@ part6:
     pixDestroy(&pix4);
     pixDestroy(&pix5);
     pixDestroy(&pix6);
-        /* Test that filelists with filenames starting with "MM" or "II"
-         * are not misdetected as tiff */
-    {
-    l_uint8   fbuf[16];
-    l_int32   fformat, fret;
 
-    lept_stderr("Test findFileFormatBuffer with fake and real tiff headers\n");
-    memset(fbuf, 0, sizeof(fbuf));
-    memcpy(fbuf, "MM11_YP_FMPS_M", 12);
-    fret = findFileFormatBuffer(fbuf, &fformat);
-    regTestCompareValues(rp, 1, fret != 0 && fformat == IFF_UNKNOWN, 0.0);  /* 10 */
-    memcpy(fbuf, "II11_YP_FMPS_M", 12);
-    fret = findFileFormatBuffer(fbuf, &fformat);
-    regTestCompareValues(rp, 1, fret != 0 && fformat == IFF_UNKNOWN, 0.0);  /* 11 */
-    fbuf[0] = 'I'; fbuf[1] = 'I'; fbuf[2] = 42; fbuf[3] = 0;
-    fret = findFileFormatBuffer(fbuf, &fformat);
-    regTestCompareValues(rp, 1, fret == 0 && fformat == IFF_TIFF, 0.0);  /* 12 */
-    fbuf[0] = 'M'; fbuf[1] = 'M'; fbuf[2] = 0; fbuf[3] = 42;
-    fret = findFileFormatBuffer(fbuf, &fformat);
-    regTestCompareValues(rp, 1, fret == 0 && fformat == IFF_TIFF, 0.0);  /* 13 */
+        /* Test that text files, such as lists of image file names, are
+         * not misdetected as bmp, pnm or tiff */
+    lept_stderr("Test findFileFormatBuffer with text and image headers\n");
+    n = sizeof(textheaders) / sizeof(textheaders[0]);
+    for (i = 0; i < n; i++) {
+        same = (findFileFormatBuffer((const l_uint8 *)textheaders[i],
+                                     &format) != 0 && format == IFF_UNKNOWN);
+        if (!same) lept_stderr("Misdetected text: %s\n", textheaders[i]);
+        regTestCompareValues(rp, 1.0, same, 0.0);  /* 10 - 21 */
+    }
+    n = sizeof(imageheaders) / sizeof(imageheaders[0]);
+    for (i = 0; i < n; i++) {
+        same = (findFileFormatBuffer(imageheaders[i].data, &format) == 0 &&
+                format == imageheaders[i].format);
+        if (!same) lept_stderr("Misdetected image header %d\n", i);
+        regTestCompareValues(rp, 1.0, same, 0.0);  /* 22 - 35 */
     }
     if (rp->success == FALSE) success = FALSE;
 
