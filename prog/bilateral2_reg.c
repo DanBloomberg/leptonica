@@ -49,7 +49,7 @@ static const l_int32  ncomps = 10;
 int main(int    argc,
          char **argv)
 {
-PIX          *pixs;
+PIX          *pixs, *pixd;
 L_REGPARAMS  *rp;
 
     if (regTestSetup(argc, argv, &rp))
@@ -57,6 +57,31 @@ L_REGPARAMS  *rp;
 
     pixs = pixRead("test24.jpg");
     DoTestsOnImage(pixs, rp);  /* 0 - 7 */
+    pixDestroy(&pixs);
+
+        /* An extreme spatial_stdev must not overflow the filter-size
+         * computation: pixBilateral() returns a copy of the input,
+         * as documented for an oversized filter, and
+         * pixBlockBilateralExact() rejects it.  Previously
+         * 2 * filtersize overflowed l_int32 (and the float-to-int
+         * conversion itself was out of range). */
+    pixs = pixCreate(64, 64, 8);
+    lept_stderr("******************************************************\n");
+    lept_stderr("* These warning messages are intentional              *\n");
+    pixd = pixBilateral(pixs, 2.0e9, 50.0, 6, 1);
+    regTestComparePix(rp, pixd, pixs);  /* 8 */
+    pixDestroy(&pixd);
+    pixd = pixBilateralGray(pixs, 2.0e9, 50.0, 6, 1);
+    regTestComparePix(rp, pixd, pixs);  /* 9 */
+    pixDestroy(&pixd);
+    pixd = pixBlockBilateralExact(pixs, 2.0e9, 50.0);
+    if (pixd != NULL) {
+        lept_stderr("pixBlockBilateralExact extreme stdev not rejected\n");
+        pixDestroy(&pixd);
+        pixDestroy(&pixs);
+        return 1;
+    }
+    lept_stderr("******************************************************\n");
     pixDestroy(&pixs);
 
     return regTestCleanup(rp);

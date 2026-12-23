@@ -171,16 +171,21 @@ PIX          *pixt, *pixr, *pixg, *pixb, *pixd;
         return (PIX *)ERROR_PTR("pixs not 8 or 32 bpp", __func__, NULL);
     if (reduction != 1 && reduction != 2 && reduction != 4)
         return (PIX *)ERROR_PTR("reduction invalid", __func__, NULL);
+    sstdev = spatial_stdev / (l_float32)reduction;  /* reduced spat. stdev */
+    if (!(sstdev >= 0.5))
+        return (PIX *)ERROR_PTR("sstdev < 0.5", __func__, NULL);
+    if (spatial_stdev > 100000000.0) {
+        L_WARNING("spatial_stdev = %f too large for w = %d, h = %d; "
+                  "returning copy\n", __func__, spatial_stdev, w, h);
+        return pixCopy(NULL, pixs);
+    }
     filtersize = (l_int32)(2.0 * spatial_stdev + 1.0 + 0.5);
-    if (w < 2 * filtersize || h < 2 * filtersize) {
+    if (w / 2 < filtersize || h / 2 < filtersize) {
         L_WARNING("w = %d, h = %d; w or h < 2 * filtersize = %d; "
                   "returning copy\n", __func__, w, h, 2 * filtersize);
         return pixCopy(NULL, pixs);
     }
-    sstdev = spatial_stdev / (l_float32)reduction;  /* reduced spat. stdev */
-    if (sstdev < 0.5)
-        return (PIX *)ERROR_PTR("sstdev < 0.5", __func__, NULL);
-    if (range_stdev <= 5.0)
+    if (!(range_stdev > 5.0))
         return (PIX *)ERROR_PTR("range_stdev <= 5.0", __func__, NULL);
     if (ncomps < 4 || ncomps > 30)
         return (PIX *)ERROR_PTR("ncomps not in [4 ... 30]", __func__, NULL);
@@ -235,6 +240,7 @@ pixBilateralGray(PIX       *pixs,
                  l_int32    ncomps,
                  l_int32    reduction)
 {
+l_int32       w, h;
 l_float32     sstdev;  /* scaled spatial stdev */
 PIX          *pixd;
 L_BILATERAL  *bil;
@@ -246,9 +252,15 @@ L_BILATERAL  *bil;
     if (reduction != 1 && reduction != 2 && reduction != 4)
         return (PIX *)ERROR_PTR("reduction invalid", __func__, NULL);
     sstdev = spatial_stdev / (l_float32)reduction;  /* reduced spat. stdev */
-    if (sstdev < 0.5)
+    if (!(sstdev >= 0.5))
         return (PIX *)ERROR_PTR("sstdev < 0.5", __func__, NULL);
-    if (range_stdev <= 5.0)
+    pixGetDimensions(pixs, &w, &h, NULL);
+    if (spatial_stdev > 100000000.0) {
+        L_WARNING("spatial_stdev = %f too large for w = %d, h = %d; "
+                  "returning copy\n", __func__, spatial_stdev, w, h);
+        return pixCopy(NULL, pixs);
+    }
+    if (!(range_stdev > 5.0))
         return (PIX *)ERROR_PTR("range_stdev <= 5.0", __func__, NULL);
     if (ncomps < 4 || ncomps > 30)
         return (PIX *)ERROR_PTR("ncomps not in [4 ... 30]", __func__, NULL);
@@ -388,7 +400,7 @@ PIXA         *pixac;
     spatial = (l_float32 *)LEPT_CALLOC(spatial_size, sizeof(l_float32));
     denom = 2. * sstdev * sstdev;
     for (i = 0; i < spatial_size; i++)
-        spatial[i] = expf(-(l_float32)(i * i) / denom);
+        spatial[i] = expf(-(l_float32)i * (l_float32)i / denom);
     bil->spatial = spatial;
 
     range = (l_float32 *)LEPT_CALLOC(256, sizeof(l_float32));
@@ -756,9 +768,9 @@ PIX       *pixd;
         return (PIX *)ERROR_PTR("pixs not 8 or 32 bpp", __func__, NULL);
     if (pixGetColormap(pixs) != NULL)
         return (PIX *)ERROR_PTR("pixs is cmapped", __func__, NULL);
-    if (spatial_stdev <= 0.0)
+    if (!(spatial_stdev > 0.0) || spatial_stdev > 100000000.0)
         return (PIX *)ERROR_PTR("invalid spatial stdev", __func__, NULL);
-    if (range_stdev <= 0.0)
+    if (!(range_stdev > 0.0))
         return (PIX *)ERROR_PTR("invalid range stdev", __func__, NULL);
 
     halfwidth = 2 * spatial_stdev;
