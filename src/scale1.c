@@ -294,6 +294,8 @@ l_int32  w, h, wd, hd;
         return pixCopy(NULL, pixs);
 
     pixGetDimensions(pixs, &w, &h, NULL);
+    if (delw > INT_MAX - w || delh > INT_MAX - h)
+        return (PIX *)ERROR_PTR("scaled dimension too large", __func__, NULL);
     wd = w + delw;
     hd = h + delh;
     if (wd <= 0 || hd <= 0)

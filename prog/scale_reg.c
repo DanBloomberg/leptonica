@@ -35,6 +35,7 @@
 #include <config_auto.h>
 #endif  /* HAVE_CONFIG_H */
 
+#include <limits.h>
 #include "allheaders.h"
 
 static const char *image[10] = {"feyn-fract.tif",   /* 1 bpp */
@@ -239,6 +240,25 @@ L_REGPARAMS  *rp;
 
         /* Test 32 bpp low-pass filtered smooth scaling */
     TestSmoothScaling("test24.jpg", rp);  /* 49 */
+
+        /* Relative scaling must reject a dimension change that would
+         * overflow l_int32 instead of wrapping to a negative width. */
+    pixs = pixCreate(100, 100, 8);
+    pixc = pixScaleToSizeRel(pixs, INT_MAX, 0);
+    if (pixc != NULL) {
+        lept_stderr("pixScaleToSizeRel overflow not rejected\n");
+        pixDestroy(&pixc);
+        pixDestroy(&pixs);
+        return 1;
+    }
+    pixc = pixScaleToSizeRel(pixs, 0, INT_MAX);
+    if (pixc != NULL) {
+        lept_stderr("pixScaleToSizeRel overflow not rejected\n");
+        pixDestroy(&pixc);
+        pixDestroy(&pixs);
+        return 1;
+    }
+    pixDestroy(&pixs);
     return regTestCleanup(rp);
 }
 
