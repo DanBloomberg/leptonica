@@ -529,9 +529,16 @@ RGBA_QUAD  *pquad;
     else  /* spp == 4 */
         fdepth = 32;
 
-        /* Resolution is given in pixels/meter */
-    xres = (l_int32)(39.37 * (l_float32)pixGetXRes(pix) + 0.5);
-    yres = (l_int32)(39.37 * (l_float32)pixGetYRes(pix) + 0.5);
+        /* Resolution is given in pixels/meter.  Clamp it to the
+         * range accepted by the bmp reader: a pix read from a png
+         * with a very large pHYs value can have a resolution in ppi
+         * whose conversion to pixels/meter overflows a 32-bit int. */
+    xres = (l_int32)L_MIN(39.37 * (l_float64)pixGetXRes(pix) + 0.5,
+                          (l_float64)L_MAX_ALLOWED_RES);
+    yres = (l_int32)L_MIN(39.37 * (l_float64)pixGetYRes(pix) + 0.5,
+                          (l_float64)L_MAX_ALLOWED_RES);
+    if (xres < 0) xres = 0;
+    if (yres < 0) yres = 0;
 
     pixWpl = pixGetWpl(pix);
     pixBpl = 4 * pixWpl;
@@ -550,6 +557,9 @@ RGBA_QUAD  *pquad;
         cmaplen = 0;
     } else if ((cmap = pixGetColormap(pix))) {   /* existing colormap */
         ncolors = pixcmapGetCount(cmap);
+        if (ncolors == 1)
+            ncolors = 2;  /* a one-entry colormap is not valid in bmp;
+                             the second entry in the array is unused */
         cmaplen = ncolors * sizeof(RGBA_QUAD);
         cta = (l_uint8 *)cmap->array;
     } else {   /* no existing colormap; d <= 8; make a binary or gray one */
