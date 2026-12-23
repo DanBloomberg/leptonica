@@ -35,6 +35,8 @@
 #include <config_auto.h>
 #endif  /* HAVE_CONFIG_H */
 
+#include <limits.h>
+#include <math.h>
 #include "allheaders.h"
 
 int main(int    argc,
@@ -47,6 +49,34 @@ PIX     *pixs, *pix1, *pix2, *pix3, *pix4, *pix5;
     if (argc != 2)
         return ERROR_INT(" Syntax:  arithtest filein", __func__, 1);
     filein = argv[1];
+
+        /* Regression: extreme val must clip, not overflow before
+         * clipping, in pixAddConstantGray() / pixMultConstantGray() */
+    {
+    PIX     *pixt;
+    l_uint32  tval;
+        pixt = pixCreate(1, 1, 8);
+        pixSetPixel(pixt, 0, 0, 255);
+        if (pixAddConstantGray(pixt, INT_MAX) != 0)
+            return ERROR_INT("pixAddConstantGray INT_MAX failed",
+                             __func__, 1);
+        pixGetPixel(pixt, 0, 0, &tval);
+        if (tval != 255)
+            return ERROR_INT("pixAddConstantGray INT_MAX not clipped",
+                             __func__, 1);
+        pixSetPixel(pixt, 0, 0, 255);
+        if (pixMultConstantGray(pixt, 1.0e30f) != 0)
+            return ERROR_INT("pixMultConstantGray 1e30 failed",
+                             __func__, 1);
+        pixGetPixel(pixt, 0, 0, &tval);
+        if (tval != 255)
+            return ERROR_INT("pixMultConstantGray 1e30 not clipped",
+                             __func__, 1);
+        if (pixMultConstantGray(pixt, NAN) == 0)
+            return ERROR_INT("pixMultConstantGray NaN not rejected",
+                             __func__, 1);
+        pixDestroy(&pixt);
+    }
 
     setLeptDebugOK(1);
     lept_mkdir("lept/arith");
