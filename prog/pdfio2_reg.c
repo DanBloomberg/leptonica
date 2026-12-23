@@ -301,6 +301,24 @@ L_REGPARAMS  *rp;
     else
         lept_stderr("Busted: files are different\n");
     lept_stderr("Corruption recovery time: %7.3f\n", stopTimer());
+
+        /* Malformed trailers with missing xref lines or oversized nobj */
+    {
+    const char  *bad1 = "%PDF-1.4\nstartxref\n19\n";
+    const char  *bad2 = "%PDF-1.4\nxref\n0 10\nstartxref\n9\n";
+    l_uint8     *outdata = NULL;
+    l_int32      ret;
+    size_t       outsize = 0;
+    L_PTRA      *pa;
+
+    pa = ptraCreate(2);
+    ptraAdd(pa, l_byteaInitFromMem((const l_uint8 *)bad1, strlen(bad1)));
+    ptraAdd(pa, l_byteaInitFromMem((const l_uint8 *)bad2, strlen(bad2)));
+    ret = ptraConcatenatePdfToData(pa, NULL, &outdata, &outsize);
+    regTestCompareValues(rp, 1.0, ret == 1 && outdata == NULL, 0.0);
+    lept_free(outdata);
+    ptraDestroy(&pa, TRUE, TRUE);
+    }
 #endif
 
 #if 0

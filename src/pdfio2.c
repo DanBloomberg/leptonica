@@ -2363,10 +2363,14 @@ SARRAY   *sa;
     if (xrefloc < 0 || xrefloc >= size)
         return ERROR_INT("invalid xrefloc!", __func__, 1);
     sa = sarrayCreateLinesFromString((char *)(data + xrefloc), 0);
-    str = sarrayGetString(sa, 1, L_NOCOPY);
-    if ((sscanf(str, "0 %d", &nobj)) != 1) {
+    str = (sarrayGetCount(sa) >= 2) ? sarrayGetString(sa, 1, L_NOCOPY) : NULL;
+    if (!str || sscanf(str, "0 %d", &nobj) != 1) {
         sarrayDestroy(&sa);
         return ERROR_INT("nobj not found", __func__, 1);
+    }
+    if (nobj <= 0 || nobj > sarrayGetCount(sa) - 2) {
+        sarrayDestroy(&sa);
+        return ERROR_INT("invalid nobj", __func__, 1);
     }
 
         /* Get starting locations.  The numa index is the
@@ -2375,7 +2379,8 @@ SARRAY   *sa;
     *pda = da;
     for (i = 0; i < nobj; i++) {
         str = sarrayGetString(sa, i + 2, L_NOCOPY);
-        sscanf(str, "%d", &startloc);
+        if (sscanf(str, "%d", &startloc) != 1)
+            startloc = -1;
         l_dnaAddNumber(da, startloc);
     }
     l_dnaAddNumber(da, xrefloc);
