@@ -370,26 +370,33 @@ NUMA      *na;
 
     if (minval >= maxval)
         return (NUMA *)ERROR_PTR("minval not < maxval", __func__, NULL);
-    if (gamma <= 0.0) {
+    if (!(gamma > 0.0)) {  /* also catches NaN */
         L_WARNING("gamma must be > 0.0; setting to 1.0\n", __func__);
         gamma = 1.0;
     }
 
+        /* Only the 256 input values need entries.  Bounding the loop
+         * to [0, 255] and subtracting in float avoids signed overflow
+         * in (maxval - minval) and (maxval + 1), and a map with other
+         * than 256 entries, for extreme minval/maxval. */
     invgamma = 1. / gamma;
     na = numaCreate(256);
-    for (i = 0; i < minval; i++)
-        numaAddNumber(na, 0);
-    for (i = minval; i <= maxval; i++) {
-        if (i < 0) continue;
-        if (i > 255) continue;
-        x = (l_float32)(i - minval) / (l_float32)(maxval - minval);
+    for (i = 0; i < 256; i++) {
+        if (i < minval) {
+            numaAddNumber(na, 0);
+            continue;
+        }
+        if (i > maxval) {
+            numaAddNumber(na, 255);
+            continue;
+        }
+        x = ((l_float32)i - (l_float32)minval) /
+            ((l_float32)maxval - (l_float32)minval);
         val = (l_int32)(255. * powf(x, invgamma) + 0.5);
         val = L_MAX(val, 0);
         val = L_MIN(val, 255);
         numaAddNumber(na, val);
     }
-    for (i = maxval + 1; i < 256; i++)
-        numaAddNumber(na, 255);
 
     return na;
 }
