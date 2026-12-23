@@ -311,21 +311,25 @@ int              giferr;
     wpl = pixGetWpl(pixd);
     data = pixGetData(pixd);
     for (i = 0; i < h; i++) {
+        /* w and h can each be 65535, so i * w can overflow l_int32
+         * (e.g. 65534 * 65535) even though pixCreate() accepts the
+         * image at depth 1.  Index the raster with size_t. */
+        GifByteType *rasterline = si.RasterBits + (size_t)i * (size_t)w;
         line = data + i * wpl;
         if (d == 1) {
             for (j = 0; j < w; j++) {
-                if (si.RasterBits[i * w + j])
+                if (rasterline[j])
                     SET_DATA_BIT(line, j);
             }
         } else if (d == 2) {
             for (j = 0; j < w; j++)
-                SET_DATA_DIBIT(line, j, si.RasterBits[i * w + j]);
+                SET_DATA_DIBIT(line, j, rasterline[j]);
         } else if (d == 4) {
             for (j = 0; j < w; j++)
-                SET_DATA_QBIT(line, j, si.RasterBits[i * w + j]);
+                SET_DATA_QBIT(line, j, rasterline[j]);
         } else {  /* d == 8 */
             for (j = 0; j < w; j++)
-                SET_DATA_BYTE(line, j, si.RasterBits[i * w + j]);
+                SET_DATA_BYTE(line, j, rasterline[j]);
         }
     }
 
