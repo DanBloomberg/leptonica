@@ -2362,11 +2362,19 @@ SARRAY   *sa;
         return ERROR_INT("xrefloc not found!", __func__, 1);
     if (xrefloc < 0 || xrefloc >= size)
         return ERROR_INT("invalid xrefloc!", __func__, 1);
+
+        /* Require at least two lines in sa for the xref header and
+         * subsection header.  The subsection must start at object 0
+         * and declare a positive count that fits in the remaining lines. */
     sa = sarrayCreateLinesFromString((char *)(data + xrefloc), 0);
-    str = sarrayGetString(sa, 1, L_NOCOPY);
-    if ((sscanf(str, "0 %d", &nobj)) != 1) {
+    str = (sarrayGetCount(sa) >= 2) ? sarrayGetString(sa, 1, L_NOCOPY) : NULL;
+    if (!str || sscanf(str, "0 %d", &nobj) != 1) {
         sarrayDestroy(&sa);
         return ERROR_INT("nobj not found", __func__, 1);
+    }
+    if (nobj <= 0 || nobj > sarrayGetCount(sa) - 2) {
+        sarrayDestroy(&sa);
+        return ERROR_INT("invalid nobj", __func__, 1);
     }
 
         /* Get starting locations.  The numa index is the
@@ -2375,7 +2383,11 @@ SARRAY   *sa;
     *pda = da;
     for (i = 0; i < nobj; i++) {
         str = sarrayGetString(sa, i + 2, L_NOCOPY);
-        sscanf(str, "%d", &startloc);
+            /* Use -1 to mark an unparsed offset as invalid.  The
+             * validation below rejects negative offsets and rebuilds
+             * the trailer if a checked offset is invalid. */
+        if (sscanf(str, "%d", &startloc) != 1)
+            startloc = -1;
         l_dnaAddNumber(da, startloc);
     }
     l_dnaAddNumber(da, xrefloc);
