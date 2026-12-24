@@ -128,6 +128,13 @@ l_uint32  *data, *line;
     if (d != 8 && d != 16 && d != 32)
         return ERROR_INT("pixs not 8, 16 or 32 bpp", __func__, 1);
 
+        /* Clamp val so that pval + val cannot overflow l_int32
+         * before the clipping below (e.g. val == INT_MAX). */
+    if (d == 8)
+        val = L_MIN(255, L_MAX(-255, val));
+    else if (d == 16)
+        val = L_MIN(0xffff, L_MAX(-0xffff, val));
+
     data = pixGetData(pixs);
     wpl = pixGetWpl(pixs);
     for (i = 0; i < h; i++) {
@@ -197,8 +204,8 @@ l_uint32  *data, *line;
     pixGetDimensions(pixs, &w, &h, &d);
     if (d != 8 && d != 16 && d != 32)
         return ERROR_INT("pixs not 8, 16 or 32 bpp", __func__, 1);
-    if (val < 0.0)
-        return ERROR_INT("val < 0.0", __func__, 1);
+    if (!isfinite(val) || val < 0.0)  /* also rejects NaN and inf */
+        return ERROR_INT("val < 0.0 or not finite", __func__, 1);
 
     data = pixGetData(pixs);
     wpl = pixGetWpl(pixs);
@@ -207,15 +214,15 @@ l_uint32  *data, *line;
         if (d == 8) {
             for (j = 0; j < w; j++) {
                 pval = GET_DATA_BYTE(line, j);
-                pval = (l_int32)(val * pval);
-                pval = L_MIN(255, pval);
+                pval = (val * pval >= 255.0f) ? 255
+                                              : (l_int32)(val * pval);
                 SET_DATA_BYTE(line, j, pval);
             }
         } else if (d == 16) {
             for (j = 0; j < w; j++) {
                 pval = GET_DATA_TWO_BYTES(line, j);
-                pval = (l_int32)(val * pval);
-                pval = L_MIN(0xffff, pval);
+                pval = (val * pval >= 65535.0f) ? 0xffff
+                                                : (l_int32)(val * pval);
                 SET_DATA_TWO_BYTES(line, j, pval);
             }
         } else {  /* d == 32; no clipping */
