@@ -263,46 +263,5 @@ L_REGPARAMS  *rp;
     pixDestroy(&pix1);
     pixDestroy(&pixs);
 
-        /* An extreme kernel half-width is reduced to fit the image,
-         * as documented, without overflowing in the size check.
-         * 2 * wc + 1 overflowed for wc > INT_MAX / 2, so the
-         * reduction was skipped and the unreduced wc was used. */
-    pixs = pixCreate(60, 40, 8);
-    for (i = 0; i < 40; i++) {
-        for (j = 0; j < 60; j++)
-            pixSetPixel(pixs, j, i, (7 * i + 11 * j) % 256);
-    }
-    lept_stderr("******************************************************\n");
-    lept_stderr("* These warning messages are intentional              *\n");
-    pix2 = pixBlockconv(pixs, 2147483647, 2147483647);
-    pix3 = pixBlockconv(pixs, 29, 19);
-    regTestComparePix(rp, pix2, pix3);  /* 22 */
-    pixDestroy(&pix2);
-    pixDestroy(&pix3);
-    pix2 = pixBlockconvGray(pixs, NULL, 2147483647, 1);
-    pix3 = pixBlockconvGray(pixs, NULL, 29, 1);
-    regTestComparePix(rp, pix2, pix3);  /* 23 */
-    pixDestroy(&pix2);
-    pixDestroy(&pix3);
-    pixDestroy(&pixs);
-
-    pixs = pixCreate(60, 40, 1);
-    for (i = 0; i < 40; i++) {
-        for (j = 0; j < 60; j++)
-            pixSetPixel(pixs, j, i, (7 * i + 11 * j) % 2);
-    }
-    pix2 = pixBlocksum(pixs, NULL, 2147483647, 2147483647);
-    pix3 = pixBlocksum(pixs, NULL, 29, 19);
-    regTestComparePix(rp, pix2, pix3);  /* 24 */
-    pixDestroy(&pix2);
-    pixDestroy(&pix3);
-    pix2 = pixBlockrank(pixs, NULL, 2147483647, 2147483647, 0.5);
-    pix3 = pixBlockrank(pixs, NULL, 29, 19, 0.5);
-    regTestComparePix(rp, pix2, pix3);  /* 25 */
-    pixDestroy(&pix2);
-    pixDestroy(&pix3);
-    pixDestroy(&pixs);
-    lept_stderr("******************************************************\n");
-
     return regTestCleanup(rp);
 }

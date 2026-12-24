@@ -743,7 +743,7 @@ PIXTILING  *pt;
     if (nx <= 1 && ny <= 1)
         return pixBlockconv(pix, wc, hc);
     pixGetDimensions(pix, &w, &h, &d);
-    if (wc > (w - 3) / 2 || hc > (h - 3) / 2) {
+    if (wc > (w - 1) / 2 || hc > (h - 1) / 2) {
         L_WARNING("kernel too large: wc = %d, hc = %d, w = %d, h = %d; "
                   "reducing!\n", __func__, wc, hc, w, h);
         wc = L_MIN(wc, (w - 1) / 2);
@@ -870,7 +870,7 @@ PIX       *pixt, *pixd;
         return (PIX *)ERROR_PTR("pixs not 8 bpp", __func__, NULL);
     if (wc <= 0 || hc <= 0)  /* no-op */
         return pixCopy(NULL, pixs);
-    if (wc > (w - 3) / 2 || hc > (h - 3) / 2) {
+    if (wc > (w - 1) / 2 || hc > (h - 1) / 2) {
         L_WARNING("kernel too large: wc = %d, hc = %d, w = %d, h = %d; "
                   "reducing!\n", __func__, wc, hc, w, h);
         wc = L_MIN(wc, (w - 1) / 2);
