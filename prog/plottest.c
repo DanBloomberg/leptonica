@@ -130,13 +130,19 @@ NUMA      *nax, *nay1, *nay2;
     str2 = stringReplaceSubstr(str1, "  [0] = 0.000000",
                                "  [0] = 7.000000", NULL, &found);
     l_binaryWrite("/tmp/lept/plot/plot3.gp", "w", str2, strlen(str2));
-    if (!found)
+    if (!found) {
         lept_stderr("Error: no plot style found in plot1.gp\n");
-    else if ((gplot6 = gplotRead("/tmp/lept/plot/plot3.gp")) != NULL) {
-        lept_stderr("Error: plot style 7 was accepted\n");
-        gplotDestroy(&gplot6);
     } else {
-        lept_stderr("Correct: plot style 7 was rejected\n");
+        lept_stderr("******************************************************\n");
+        lept_stderr("* This error message is intentional                  *\n");
+        gplot6 = gplotRead("/tmp/lept/plot/plot3.gp");
+        lept_stderr("******************************************************\n");
+        if (gplot6) { 
+            lept_stderr("Error: plot style 7 was accepted\n");
+            gplotDestroy(&gplot6);
+        } else {
+            lept_stderr("Correct: plot style 7 was rejected\n");
+        }
     }
     lept_free(str1);
     lept_free(str2);

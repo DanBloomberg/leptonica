@@ -87,6 +87,8 @@ static L_BILATERAL *bilateralCreate(PIX *pixs, l_float32 spatial_stdev,
 static PIX *bilateralApply(L_BILATERAL *bil);
 static void bilateralDestroy(L_BILATERAL **pbil);
 
+#define  L_MAX_SPATIAL_STDEV  25.0
+#define  L_DEFAULT_SPATIAL_STDEV  10.0
 
 #ifndef  NO_CONSOLE_IO
 #define  DEBUG_BILATERAL    0
@@ -99,7 +101,7 @@ static void bilateralDestroy(L_BILATERAL **pbil);
  * \brief   pixBilateral()
  *
  * \param[in]    pixs            8 bpp gray or 32 bpp rgb, no colormap
- * \param[in]    spatial_stdev   of gaussian kernel; in pixels, > 0.5
+ * \param[in]    spatial_stdev   of gaussian kernel; in pixels, > 0.5; max 25
  * \param[in]    range_stdev     of gaussian range kernel; > 5.0; typ. 50.0
  * \param[in]    ncomps          number of intermediate sums J(k,x);
  *                               in [4 ... 30]
@@ -171,6 +173,13 @@ PIX          *pixt, *pixr, *pixg, *pixb, *pixd;
         return (PIX *)ERROR_PTR("pixs not 8 or 32 bpp", __func__, NULL);
     if (reduction != 1 && reduction != 2 && reduction != 4)
         return (PIX *)ERROR_PTR("reduction invalid", __func__, NULL);
+    if (spatial_stdev <= 0.0)
+        return (PIX *)ERROR_PTR("spatial_stdev not positive", __func__, NULL);
+    if (spatial_stdev > L_MAX_SPATIAL_STDEV) {
+        L_WARNING("spatial_stdev = %f > 25; setting to 10\n", __func__,
+                  spatial_stdev);
+        spatial_stdev = L_DEFAULT_SPATIAL_STDEV;
+    }
     filtersize = (l_int32)(2.0 * spatial_stdev + 1.0 + 0.5);
     if (w < 2 * filtersize || h < 2 * filtersize) {
         L_WARNING("w = %d, h = %d; w or h < 2 * filtersize = %d; "
@@ -215,7 +224,7 @@ PIX          *pixt, *pixr, *pixg, *pixb, *pixd;
  * \brief   pixBilateralGray()
  *
  * \param[in]    pixs             8 bpp gray
- * \param[in]    spatial_stdev    of gaussian kernel; in pixels, > 0.5
+ * \param[in]    spatial_stdev    of gaussian kernel; in pixels, > 0.5; max 25
  * \param[in]    range_stdev      of gaussian range kernel; > 5.0; typ. 50.0
  * \param[in]    ncomps           number of intermediate sums J(k,x);
  *                                in [4 ... 30]
@@ -245,6 +254,13 @@ L_BILATERAL  *bil;
         return (PIX *)ERROR_PTR("pixs not 8 bpp gray", __func__, NULL);
     if (reduction != 1 && reduction != 2 && reduction != 4)
         return (PIX *)ERROR_PTR("reduction invalid", __func__, NULL);
+    if (spatial_stdev <= 0.0)
+        return (PIX *)ERROR_PTR("spatial_stdev not positive", __func__, NULL);
+    if (spatial_stdev > L_MAX_SPATIAL_STDEV) {
+        L_WARNING("spatial_stdev = %f > 25; setting to 10\n", __func__,
+                  spatial_stdev);
+        spatial_stdev = L_DEFAULT_SPATIAL_STDEV;
+    }
     sstdev = spatial_stdev / (l_float32)reduction;  /* reduced spat. stdev */
     if (sstdev < 0.5)
         return (PIX *)ERROR_PTR("sstdev < 0.5", __func__, NULL);
@@ -316,6 +332,14 @@ PIXA         *pixac;
     }
     if (!pix1)
         return (L_BILATERAL *)ERROR_PTR("pix1 not made", __func__, NULL);
+    if (spatial_stdev <= 0.0)
+        return (L_BILATERAL *)ERROR_PTR("spatial_stdev not positive",
+               __func__, NULL);
+    if (spatial_stdev > L_MAX_SPATIAL_STDEV) {
+        L_WARNING("spatial_stdev = %f > 25; setting to 10\n", __func__,
+                  spatial_stdev);
+        spatial_stdev = L_DEFAULT_SPATIAL_STDEV;
+    }
 
     sstdev = spatial_stdev / (l_float32)reduction;  /* reduced spat. stdev */
     border = (l_int32)(2 * sstdev + 1);
@@ -757,7 +781,12 @@ PIX       *pixd;
     if (pixGetColormap(pixs) != NULL)
         return (PIX *)ERROR_PTR("pixs is cmapped", __func__, NULL);
     if (spatial_stdev <= 0.0)
-        return (PIX *)ERROR_PTR("invalid spatial stdev", __func__, NULL);
+        return (PIX *)ERROR_PTR("spatial_stdev not positive", __func__, NULL);
+    if (spatial_stdev > L_MAX_SPATIAL_STDEV) {
+        L_WARNING("spatial_stdev = %f > 25; setting to 10\n", __func__,
+                  spatial_stdev);
+        spatial_stdev = L_DEFAULT_SPATIAL_STDEV;
+    }
     if (range_stdev <= 0.0)
         return (PIX *)ERROR_PTR("invalid range stdev", __func__, NULL);
 
