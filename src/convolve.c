@@ -141,7 +141,7 @@ PIX     *pixs, *pixd, *pixr, *pixrc, *pixg, *pixgc, *pixb, *pixbc;
     if (wc <= 0 || hc <= 0)
         return pixCopy(NULL, pix);
     pixGetDimensions(pix, &w, &h, &d);
-    if (w < 2 * wc + 1 || h < 2 * hc + 1) {
+    if (wc > (w - 1) / 2 || hc > (h - 1) / 2) {
         L_WARNING("kernel too large: wc = %d, hc = %d, w = %d, h = %d; "
                   "reducing!\n", __func__, wc, hc, w, h);
         wc = L_MIN(wc, (w - 1) / 2);
@@ -228,7 +228,7 @@ PIX       *pixd, *pixt;
         return (PIX *)ERROR_PTR("pixs not 8 bpp", __func__, NULL);
     if (wc <= 0 || hc <= 0)   /* no-op */
         return pixCopy(NULL, pixs);
-    if (w < 2 * wc + 1 || h < 2 * hc + 1) {
+    if (wc > (w - 1) / 2 || hc > (h - 1) / 2) {
         L_WARNING("kernel too large: wc = %d, hc = %d, w = %d, h = %d; "
                   "reducing!\n", __func__, wc, hc, w, h);
         wc = L_MIN(wc, (w - 1) / 2);
@@ -648,7 +648,7 @@ PIX       *pixsb, *pixacc, *pixd;
         return (PIX *)ERROR_PTR("pixs not 8 bpp", __func__, NULL);
     if (wc <= 0 || hc <= 0)  /* no-op */
         return pixCopy(NULL, pixs);
-    if (w < 2 * wc + 1 || h < 2 * hc + 1) {
+    if (wc > (w - 1) / 2 || hc > (h - 1) / 2) {
         L_WARNING("kernel too large: wc = %d, hc = %d, w = %d, h = %d; "
                   "reducing!\n", __func__, wc, hc, w, h);
         wc = L_MIN(wc, (w - 1) / 2);
@@ -743,7 +743,7 @@ PIXTILING  *pt;
     if (nx <= 1 && ny <= 1)
         return pixBlockconv(pix, wc, hc);
     pixGetDimensions(pix, &w, &h, &d);
-    if (w < 2 * wc + 3 || h < 2 * hc + 3) {
+    if (wc > (w - 1) / 2 || hc > (h - 1) / 2) {
         L_WARNING("kernel too large: wc = %d, hc = %d, w = %d, h = %d; "
                   "reducing!\n", __func__, wc, hc, w, h);
         wc = L_MIN(wc, (w - 1) / 2);
@@ -870,7 +870,7 @@ PIX       *pixt, *pixd;
         return (PIX *)ERROR_PTR("pixs not 8 bpp", __func__, NULL);
     if (wc <= 0 || hc <= 0)  /* no-op */
         return pixCopy(NULL, pixs);
-    if (w < 2 * wc + 3 || h < 2 * hc + 3) {
+    if (wc > (w - 1) / 2 || hc > (h - 1) / 2) {
         L_WARNING("kernel too large: wc = %d, hc = %d, w = %d, h = %d; "
                   "reducing!\n", __func__, wc, hc, w, h);
         wc = L_MIN(wc, (w - 1) / 2);
@@ -1466,7 +1466,7 @@ PIX     *pixt, *pixd;
 
     if (wc <= 0 || hc <= 0)
         return pixCopy(NULL, pixs);
-    if (w < 2 * wc + 1 || h < 2 * hc + 1) {
+    if (wc > (w - 1) / 2 || hc > (h - 1) / 2) {
         L_WARNING("kernel too large: wc = %d, hc = %d, w = %d, h = %d; "
                   "reducing!\n", __func__, wc, hc, w, h);
         wc = L_MIN(wc, (w - 1) / 2);
@@ -1539,7 +1539,7 @@ PIX       *pixt, *pixd;
         return (PIX *)ERROR_PTR("pixs not 1 bpp", __func__, NULL);
     if (wc <= 0 || hc <= 0)
         return pixCopy(NULL, pixs);
-    if (w < 2 * wc + 1 || h < 2 * hc + 1) {
+    if (wc > (w - 1) / 2 || hc > (h - 1) / 2) {
         L_WARNING("kernel too large: wc = %d, hc = %d, w = %d, h = %d; "
                   "reducing!\n", __func__, wc, hc, w, h);
         wc = L_MIN(wc, (w - 1) / 2);
