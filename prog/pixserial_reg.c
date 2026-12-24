@@ -38,7 +38,7 @@
 #include "allheaders.h"
 
     /* Use this set */
-static l_int32  nfiles = 10;
+static l_int32  nfiles = 11;
 static const char  *filename[] = {
                          "feyn.tif",         /* 1 bpp */
                          "dreyfus2.png",     /* 2 bpp cmapped */
@@ -49,7 +49,8 @@ static const char  *filename[] = {
                          "karen8.jpg",       /* 8 bpp, not cmapped */
                          "test16.tif",       /* 8 bpp, not cmapped */
                          "marge.jpg",        /* rgb */
-                         "test24.jpg"        /* rgb */
+                         "test24.jpg",       /* rgb */
+                         "weasel8.5g.png"    /* 8 bpp cmapped, 5 colors */
                             };
 
 int main(int    argc,

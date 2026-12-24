@@ -425,10 +425,11 @@ pixDeserializeFromMemory(const l_uint32  *data,
                          size_t           nbytes)
 {
 char      *id;
+l_int32    i, rval, gval, bval, aval;
 l_int32    w, h, d, pixdata_size, memdata_size, imdata_size, ncolors, valid;
 l_uint32  *imdata;  /* data in pix raster */
 PIX       *pix1, *pixd;
-PIXCMAP   *cmap = NULL;
+PIXCMAP   *cmap1, *cmap = NULL;
 
     if (!data)
         return (PIX *)ERROR_PTR("data not defined", __func__, NULL);
@@ -474,6 +475,17 @@ PIXCMAP   *cmap = NULL;
         if (!cmap) {
             pixDestroy(&pixd);
             return (PIX *)ERROR_PTR("cmap not made", __func__, NULL);
+        }
+            /* The cmap is made with the smallest depth that holds its
+             * colors.  Do not let that be less than the pix depth. */
+        if (d <= 8 && pixcmapGetDepth(cmap) < d) {
+            cmap1 = cmap;
+            cmap = pixcmapCreate(d);
+            for (i = 0; i < ncolors; i++) {
+                pixcmapGetRGBA(cmap1, i, &rval, &gval, &bval, &aval);
+                pixcmapAddRGBA(cmap, rval, gval, bval, aval);
+            }
+            pixcmapDestroy(&cmap1);
         }
         if (pixSetColormap(pixd, cmap)) {
             pixDestroy(&pixd);
