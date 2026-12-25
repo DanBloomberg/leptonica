@@ -692,7 +692,10 @@ PIX       *pixs;
         fprintf(fp, "TUPLTYPE RGB_ALPHA\n");
     fprintf(fp, "ENDHDR\n");
 
-    switch (d) {
+    /* Write the raster of pixs, whose depth ds can differ from
+         * the input depth d when a colormap was removed above.  The
+         * header fields (DEPTH, MAXVAL) already describe pixs. */
+    switch (ds) {
     case 1:
         for (i = 0; i < h; i++) {
             lines = datas + i * wpls;
