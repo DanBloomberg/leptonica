@@ -2115,12 +2115,32 @@ l_uint8  *data;
  * \param[in]    data      binary string, 3 or 4 bytes per color
  * \param[in]    cpc       components/color: 3 for rgb, 4 for rgba
  * \param[in]    ncolors   > 0
+ * \param[in]    pixdepth  depth of pix
  * \return  cmap, or NULL on error
+ *
+ * <pre>
+ * Notes:
+ *      (1) This verifies that the pix depth is sufficient to support
+ *          all the colors in the colormap.  If so, it chooses a
+ *          colormap depth that matches the pix depth.
+ *      (2) Note that the colormap ddepth must not be less than the
+ *          pix depth; oOtherwise, it is possible for a pixel value,
+ *          which is an index into the colormap, to be outside the
+ *          colormap array.  For example, if the pix is 8 bpp and there
+ *          are 12 colors, although a colormap depth of 4 will hold
+ *          all the colors, a pixel value (index) greater than 15 will
+ *          cause an invalid read.
+ *      (3) Also, if the colormap depth required to support the colors
+ *          exceeds the the pix depth, the pix will be unable to
+ *          store some of the indexed colors.
+ *          Therefore, the colormap depth must match the pix depth.
+ * </pre>
  */
 PIXCMAP *
 pixcmapDeserializeFromMemory(l_uint8  *data,
                              l_int32   cpc,
-                             l_int32   ncolors)
+                             l_int32   ncolors,
+                             l_int32   pixdepth)
 {
 l_int32   i, d, rval, gval, bval, aval;
 PIXCMAP  *cmap;
@@ -2133,7 +2153,10 @@ PIXCMAP  *cmap;
         return (PIXCMAP *)ERROR_PTR("no entries", __func__, NULL);
     if (ncolors > 256)
         return (PIXCMAP *)ERROR_PTR("ncolors > 256", __func__, NULL);
+    if (pixdepth < 1 || pixdepth > 8)
+        return (PIXCMAP *)ERROR_PTR("invalid pixdepth", __func__, NULL);
 
+        /* Find the minimum colormap depth to support the colors */
     if (ncolors > 16)
         d = 8;
     else if (ncolors > 4)
@@ -2142,6 +2165,17 @@ PIXCMAP  *cmap;
         d = 2;
     else
         d = 1;
+
+        /* The colormap depth cannot be greater than the pix depth */
+    if (d > pixdepth) {
+        L_ERROR("colormap depth = %d > pix depth = %d\n", __func__,
+                d, pixdepth);
+        return NULL;
+    }
+
+        /* The colormap depth cannot be less than the pix depth,so
+         * increase it if necessary.  */
+    d = L_MAX(d, pixdepth);
     cmap = pixcmapCreate(d);
     for (i = 0; i < ncolors; i++) {
         rval = data[cpc * i];

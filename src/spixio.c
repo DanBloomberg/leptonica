@@ -470,7 +470,8 @@ PIXCMAP   *cmap = NULL;
     if ((pixd = pixCreate(w, h, d)) == NULL)
         return (PIX *)ERROR_PTR("pix not made", __func__, NULL);
     if (ncolors > 0) {
-        cmap = pixcmapDeserializeFromMemory((l_uint8 *)(&data[6]), 4, ncolors);
+        cmap = pixcmapDeserializeFromMemory((l_uint8 *)(&data[6]),
+                                            4, ncolors, d);
         if (!cmap) {
             pixDestroy(&pixd);
             return (PIX *)ERROR_PTR("cmap not made", __func__, NULL);

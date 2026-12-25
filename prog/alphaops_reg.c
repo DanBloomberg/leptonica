@@ -255,7 +255,7 @@ L_REGPARAMS  *rp;
 
         /* Test binary serialization/deserialization of colormap with alpha */
     pixcmapSerializeToMemory(cmap, 4, &ncolors, &data);
-    cmap2 = pixcmapDeserializeFromMemory(data, 4, ncolors);
+    cmap2 = pixcmapDeserializeFromMemory(data, 4, ncolors, 8);
     cmapEqual(cmap, cmap2, 4, &equal);
     regTestCompareValues(rp, TRUE, equal, 0.0);  /* 25 */
     pixcmapDestroy(&cmap2);
