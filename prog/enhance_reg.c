@@ -294,5 +294,22 @@ L_REGPARAMS  *rp;
     pixDestroy(&pix2);
     pixDestroy(&pix3);
     pixDestroy(&pix4);
+
+        /* Regression: extreme minval/maxval must still give a
+         * 256-entry map, without signed overflow in
+         * (maxval - minval). */
+    na1 = numaGammaTRC(1.0, -1, 2147483647);
+    na2 = numaGammaTRC(1.0, 1000000, 1000001);
+    na3 = numaGammaTRC(1.0, -2147483647, 2147483647);
+    if (!na1 || numaGetCount(na1) != 256 ||
+        !na2 || numaGetCount(na2) != 256 ||
+        !na3 || numaGetCount(na3) != 256) {
+        L_ERROR("numaGammaTRC extreme values failed\n", "enhance_reg");
+        return 1;
+    }
+    numaDestroy(&na1);
+    numaDestroy(&na2);
+    numaDestroy(&na3);
+
     return regTestCleanup(rp);
 }
