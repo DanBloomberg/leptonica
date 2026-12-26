@@ -67,6 +67,7 @@
  *      The packed pnm formats ("raw") give file sizes similar to
  *      bmp files, which are uncompressed packed.  However, bmp
  *      are more flexible, because they can support colormaps.
+ *      16 bit samples are stored with the most significant byte first.
  *
  *      We don't differentiate between the different types ("pbm",
  *      "pgm", "ppm") at the interface level, because this is really a
@@ -470,7 +471,7 @@ PIX       *pixs;
             for (i = 0; i < h; i++) {
                 lines = datas + i * wpls;
                 for (j = 0; j < w; j++) {
-                    val16 = GET_DATA_TWO_BYTES(lines, j);
+                    val16 = convertOnLittleEnd16(GET_DATA_TWO_BYTES(lines, j));
                     fwrite(&val16, 2, 1, fp);
                 }
             }
@@ -745,7 +746,7 @@ PIX       *pixs;
         for (i = 0; i < h; i++) {
             lines = datas + i * wpls;
             for (j = 0; j < w; j++) {
-                val16 = GET_DATA_TWO_BYTES(lines, j);
+                val16 = convertOnLittleEnd16(GET_DATA_TWO_BYTES(lines, j));
                 if (fwrite(&val16, 2, 1, fp) != 1)
                     writeerror = 1;
             }
@@ -1123,7 +1124,7 @@ PIX       *pix;
                         pixDestroy(&pix);
                         return (PIX *)ERROR_PTR("16 bpp error", __func__, NULL);
                     }
-                    SET_DATA_TWO_BYTES(line, j, val16);
+                    SET_DATA_TWO_BYTES(line, j, convertOnLittleEnd16(val16));
                 }
             }
         }
@@ -1264,8 +1265,8 @@ PIX       *pix;
                 /* I have only seen one example that is type 6, 16 bps.
                  * It was 3 spp (rgb), and the 8 bps of real data was stored
                  * in the second byte.  In the following, I make the wild
-                 * assumption that for all 16 bpp pnm/pam files, we can
-                 * take the second byte. */
+                 * assumption that for all 16 bpp pnm/pam files with more
+                 * than one sample/pixel, we can take the second byte. */
             switch (spp) {
             case 1: /* 16 bps grayscale */
                 for (i = 0; i < h; i++) {
@@ -1275,8 +1276,7 @@ PIX       *pix;
                             return (PIX *)ERROR_PTR("read error type 7",
                                                     __func__, NULL);
                         }
-                        val8 = val16 & 0xff;
-                        pixSetPixel(pix, j, i, val8);
+                        pixSetPixel(pix, j, i, convertOnLittleEnd16(val16));
                     }
                 }
                 break;

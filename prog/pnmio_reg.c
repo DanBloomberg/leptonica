@@ -28,7 +28,7 @@
  * pnmio_reg.c
  *
  *   Tests read and write of both ascii and packed pnm, using
- *   pix with 1, 2, 4, 8 and 32 bpp.
+ *   pix with 1, 2, 4, 8, 16 and 32 bpp.
  */
 
 #ifdef HAVE_CONFIG_H
@@ -37,10 +37,13 @@
 
 #include "allheaders.h"
 
+static const char  pgm16[] = "P5\n2 1\n65535\n\x12\x34\xab\xcd";
+
 l_int32 main(l_int32  argc,
              char   **argv)
 {
 l_uint8      *data;
+l_uint32      val;
 size_t        size;
 FILE         *fp;
 PIX          *pix1, *pix2, *pix3, *pix4, *pix5;
@@ -178,6 +181,27 @@ L_REGPARAMS  *rp;
     pixDestroy(&pix1);
     pixDestroy(&pix2);
     pixDestroy(&pix3);
+
+        /* Test 16 bpp (pgm) read/write.  The most significant byte of
+         * each sample is first in the file. */
+    pix1 = pixReadMemPnm((l_uint8 *)pgm16, sizeof(pgm16) - 1);
+    pixGetPixel(pix1, 0, 0, &val);
+    regTestCompareValues(rp, 0x1234, val, 0);  /* 12 */
+    pixGetPixel(pix1, 1, 0, &val);
+    regTestCompareValues(rp, 0xabcd, val, 0);  /* 13 */
+    pixWriteMemPnm(&data, &size, pix1);
+    regTestCompareStrings(rp, (l_uint8 *)pgm16 + sizeof(pgm16) - 5, 4,
+                          data + size - 4, 4);  /* 14 */
+    lept_free(data);
+        /* write pam */
+    pixWriteMemPam(&data, &size, pix1);
+    regTestCompareStrings(rp, (l_uint8 *)pgm16 + sizeof(pgm16) - 5, 4,
+                          data + size - 4, 4);  /* 15 */
+    pix2 = pixReadMemPnm(data, size);
+    regTestComparePix(rp, pix1, pix2);  /* 16 */
+    lept_free(data);
+    pixDestroy(&pix1);
+    pixDestroy(&pix2);
 
     return regTestCleanup(rp);
 }
