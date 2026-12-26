@@ -186,8 +186,12 @@ L_QUEUE   *lq;
 #endif  /* DEBUG_MAZE */
 
         /* These are initialized to OFF */
-    pixd = pixCreate(w, h, 1);
-    pixm = pixCreate(w, h, 1);
+    if ((pixd = pixCreate(w, h, 1)) == NULL)
+        return (PIX *)ERROR_PTR("pixd not made", __func__, NULL);
+    if ((pixm = pixCreate(w, h, 1)) == NULL) {
+        pixDestroy(&pixd);
+        return (PIX *)ERROR_PTR("pixm not made", __func__, NULL);
+    }
 
     lq = lqueueCreate(0);
 
@@ -380,8 +384,14 @@ PTA       *pta;
                 xi, yi, xf, yf);
 #endif  /* DEBUG_MAZE */
 
-    pixm = pixCreate(w, h, 1);  /* initialized to OFF */
-    pixp = pixCreate(w, h, 8);  /* direction to parent stored as enum val */
+        /* Initialized to OFF */
+    if ((pixm = pixCreate(w, h, 1)) == NULL)
+        return (PTA *)ERROR_PTR("pixm not made", __func__, NULL);
+        /* Direction to parent stored as enum val */
+    if ((pixp = pixCreate(w, h, 8)) == NULL) {
+        pixDestroy(&pixm);
+        return (PTA *)ERROR_PTR("pixp not made", __func__, NULL);
+    }
     lines1 = pixGetLinePtrs(pixs, NULL);
     linem1 = pixGetLinePtrs(pixm, NULL);
     linep8 = pixGetLinePtrs(pixp, NULL);
@@ -757,9 +767,14 @@ PTA      *pta;
     pta = NULL;
 
         /* Allocate stuff */
-    pixr = pixCreate(w, h, 32);
+    if ((pixr = pixCreate(w, h, 32)) == NULL)
+        return (PTA *)ERROR_PTR("pixr not made", __func__, NULL);
     pixSetAll(pixr);  /* initialize to max value */
-    pixp = pixCreate(w, h, 8);  /* direction to parent stored as enum val */
+        /* Direction to parent stored as enum val */
+    if ((pixp = pixCreate(w, h, 8)) == NULL) {
+        pixDestroy(&pixr);
+        return (PTA *)ERROR_PTR("pixp not made", __func__, NULL);
+    }
     lines8 = pixGetLinePtrs(pixs, NULL);
     linep8 = pixGetLinePtrs(pixp, NULL);
     liner32 = pixGetLinePtrs(pixr, NULL);
