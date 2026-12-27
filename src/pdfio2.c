@@ -1968,6 +1968,7 @@ SARRAY    *sa;
         snprintf(buf, bufsize,
                  "q %.4f %.4f %.4f %.4f %.4f %.4f cm /Im%d Do Q\n",
                  wpt, 0.0, 0.0, hpt, xpt, ypt, i + 1);
+        stringFixDecimalPoints(buf);
         sarrayAddString(sa, buf, L_COPY);
     }
     cstr = sarrayToString(sa, 0);

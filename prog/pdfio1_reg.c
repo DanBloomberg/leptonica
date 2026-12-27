@@ -34,21 +34,28 @@
  *       1 bpp images
  *
  *    Low-level interface tests for 1 bpp images
+ *
+ *    Output that does not depend on the locale
  */
 
 #ifdef HAVE_CONFIG_H
 #include <config_auto.h>
 #endif  /* HAVE_CONFIG_H */
 
+#include <locale.h>
 #include <string.h>
 #include "allheaders.h"
+
+    /* Locales with a comma for the decimal point */
+static const char *CommaLocales[] = {"de_DE.UTF-8", "de_DE.utf8", "de_DE",
+                                     "fr_FR.UTF-8", "German_Germany.1252"};
 
 int main(int    argc,
          char **argv)
 {
-l_uint8      *data8;
+l_uint8      *data8, *data1, *data2;
 l_int32       i, j, seq;
-size_t        nbytes;
+size_t        nbytes, nbytes1, nbytes2;
 const char   *title;
 BOX          *box;
 L_COMP_DATA  *cid;
@@ -314,5 +321,20 @@ L_REGPARAMS  *rp;
     regTestCheckFile(rp, "/tmp/lept/pdf1/file24.pdf");
     regTestCheckFile(rp, "/tmp/lept/pdf1/file25.pdf");
     regTestCheckFile(rp, "/tmp/lept/pdf1/file26.pdf");
+
+        /* The pdf must be the same in a locale with a decimal comma */
+    pix1 = pixRead("weasel8.240c.png");
+    pixConvertToPdfData(pix1, L_FLATE_ENCODE, 0, &data1, &nbytes1,
+                        10, 20, 140, "locale", NULL, 0);
+    for (i = 0; i < 5; i++)
+        if (setlocale(LC_NUMERIC, CommaLocales[i])) break;
+    if (i == 5) lept_stderr("no locale found with a decimal comma\n");
+    pixConvertToPdfData(pix1, L_FLATE_ENCODE, 0, &data2, &nbytes2,
+                        10, 20, 140, "locale", NULL, 0);
+    setlocale(LC_NUMERIC, "C");
+    regTestCompareStrings(rp, data1, nbytes1, data2, nbytes2);  /* 27 */
+    lept_free(data1);
+    lept_free(data2);
+    pixDestroy(&pix1);
     return regTestCleanup(rp);
 }

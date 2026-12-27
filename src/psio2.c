@@ -467,6 +467,7 @@ SARRAY  *sa;
         snprintf(bigbuf, sizeof(bigbuf),
                  "%%%%BoundingBox: %7.2f %7.2f %7.2f %7.2f",
                  xpt, ypt, xpt + wpt, ypt + hpt);
+        stringFixDecimalPoints(bigbuf);
         sarrayAddString(sa, bigbuf, L_COPY);
     } else {  /* boxflag == 1 */
         sarrayAddString(sa, "gsave", L_COPY);
@@ -481,9 +482,11 @@ SARRAY  *sa;
     sarrayAddString(sa, bigbuf, L_COPY);
     snprintf(bigbuf, sizeof(bigbuf),
            "%7.2f %7.2f translate         %%set image origin in pts", xpt, ypt);
+    stringFixDecimalPoints(bigbuf);
     sarrayAddString(sa, bigbuf, L_COPY);
     snprintf(bigbuf, sizeof(bigbuf),
             "%7.2f %7.2f scale             %%set image size in pts", wpt, hpt);
+    stringFixDecimalPoints(bigbuf);
     sarrayAddString(sa, bigbuf, L_COPY);
     snprintf(bigbuf, sizeof(bigbuf),
             "%d %d %d                 %%image dimensions in pixels", w, h, bps);
@@ -966,6 +969,7 @@ SARRAY  *sa;
         snprintf(bigbuf, sizeof(bigbuf),
                  "%%%%BoundingBox: %7.2f %7.2f %7.2f %7.2f",
                  xpt, ypt, xpt + wpt, ypt + hpt);
+        stringFixDecimalPoints(bigbuf);
         sarrayAddString(sa, bigbuf, L_COPY);
     }
 
@@ -981,10 +985,12 @@ SARRAY  *sa;
 
     snprintf(bigbuf, sizeof(bigbuf),
         "%7.2f %7.2f translate         %%set image origin in pts", xpt, ypt);
+    stringFixDecimalPoints(bigbuf);
     sarrayAddString(sa, bigbuf, L_COPY);
 
     snprintf(bigbuf, sizeof(bigbuf),
         "%7.2f %7.2f scale             %%set image size in pts", wpt, hpt);
+    stringFixDecimalPoints(bigbuf);
     sarrayAddString(sa, bigbuf, L_COPY);
 
     if (spp == 1)
@@ -1348,6 +1354,7 @@ SARRAY  *sa;
         snprintf(bigbuf, sizeof(bigbuf),
             "%%%%BoundingBox: %7.2f %7.2f %7.2f %7.2f",
                     xpt, ypt, xpt + wpt, ypt + hpt);
+        stringFixDecimalPoints(bigbuf);
         sarrayAddString(sa, bigbuf, L_COPY);
     }
 
@@ -1361,10 +1368,12 @@ SARRAY  *sa;
 
     snprintf(bigbuf, sizeof(bigbuf),
         "%7.2f %7.2f translate         %%set image origin in pts", xpt, ypt);
+    stringFixDecimalPoints(bigbuf);
     sarrayAddString(sa, bigbuf, L_COPY);
 
     snprintf(bigbuf, sizeof(bigbuf),
         "%7.2f %7.2f scale             %%set image size in pts", wpt, hpt);
+    stringFixDecimalPoints(bigbuf);
     sarrayAddString(sa, bigbuf, L_COPY);
 
     sarrayAddString(sa, "/DeviceGray setcolorspace", L_COPY);
@@ -1816,6 +1825,7 @@ SARRAY  *sa;
         snprintf(bigbuf, sizeof(bigbuf),
                  "%%%%BoundingBox: %7.2f %7.2f %7.2f %7.2f",
                  xpt, ypt, xpt + wpt, ypt + hpt);
+        stringFixDecimalPoints(bigbuf);
         sarrayAddString(sa, bigbuf, L_COPY);
     }
 
@@ -1827,10 +1837,12 @@ SARRAY  *sa;
     sarrayAddString(sa, "save", L_COPY);
     snprintf(bigbuf, sizeof(bigbuf),
            "%7.2f %7.2f translate         %%set image origin in pts", xpt, ypt);
+    stringFixDecimalPoints(bigbuf);
     sarrayAddString(sa, bigbuf, L_COPY);
 
     snprintf(bigbuf, sizeof(bigbuf),
              "%7.2f %7.2f scale             %%set image size in pts", wpt, hpt);
+    stringFixDecimalPoints(bigbuf);
     sarrayAddString(sa, bigbuf, L_COPY);
 
         /* If there is a colormap, add the data; it is now owned by sa */

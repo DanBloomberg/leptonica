@@ -34,13 +34,21 @@
  *      - DCT compressed (jpeg for 8 bpp grayscale and RGB)
  *      - CCITT-G4 compressed (g4 fax compression for 1 bpp)
  *      - Flate compressed (gzip compression)
+ *
+ *   Also tests that the output does not depend on the locale.
  */
 
 #ifdef HAVE_CONFIG_H
 #include <config_auto.h>
 #endif  /* HAVE_CONFIG_H */
 
+#include <locale.h>
+#include <string.h>
 #include "allheaders.h"
+
+    /* Locales with a comma for the decimal point */
+static const char *CommaLocales[] = {"de_DE.UTF-8", "de_DE.utf8", "de_DE",
+                                     "fr_FR.UTF-8", "German_Germany.1252"};
 
 static const char *WeaselNames[] = {"weasel2.4c.png",
                                     "weasel2.4g.png",
@@ -53,11 +61,16 @@ static const char *WeaselNames[] = {"weasel2.4c.png",
                                     "weasel8.240c.png",
                                     "weasel8.png",
                                     "weasel32.png"};
+
+static void WriteEachFormat(l_uint8 **data, size_t *nbytes);
+
 int main(int    argc,
          char **argv)
 {
 l_int32       i, w, h;
 l_float32     factor, scale;
+l_uint8      *data1[4], *data2[4];
+size_t        nbytes1[4], nbytes2[4];
 BOX          *box;
 FILE         *fp1;
 PIX          *pixs, *pixt;
@@ -246,5 +259,39 @@ L_REGPARAMS  *rp;
     pixaDestroy(&pixa);
     sarrayDestroy(&sa);
 
+        /* The PS must be the same in a locale with a decimal comma */
+    WriteEachFormat(data1, nbytes1);
+    for (i = 0; i < 5; i++)
+        if (setlocale(LC_NUMERIC, CommaLocales[i])) break;
+    if (i == 5) lept_stderr("no locale found with a decimal comma\n");
+    WriteEachFormat(data2, nbytes2);
+    setlocale(LC_NUMERIC, "C");
+    for (i = 0; i < 4; i++) {
+        regTestCompareStrings(rp, data1[i], nbytes1[i],
+                              data2[i], nbytes2[i]);  /* 11 - 14 */
+        lept_free(data1[i]);
+        lept_free(data2[i]);
+    }
+
     return regTestCleanup(rp);
+}
+
+
+static void
+WriteEachFormat(l_uint8  **data,
+                size_t    *nbytes)
+{
+const char  *fname = "/tmp/lept/regout/psio_locale.ps";
+PIX         *pix;
+
+    pix = pixRead("weasel8.240c.png");
+    data[0] = (l_uint8 *)pixWriteStringPS(pix, NULL, 300, 1.5);
+    nbytes[0] = strlen((char *)data[0]);
+    pixDestroy(&pix);
+    convertJpegToPS("marge.jpg", fname, "w", 100, 200, 300, 1.5, 1, 1);
+    data[1] = l_binaryRead(fname, &nbytes[1]);
+    convertG4ToPS("feyn-fract.tif", fname, "w", 100, 200, 0, 1.5, 1, 0, 1);
+    data[2] = l_binaryRead(fname, &nbytes[2]);
+    convertFlateToPS("weasel8.240c.png", fname, "w", 100, 200, 300, 1.5, 1, 1);
+    data[3] = l_binaryRead(fname, &nbytes[3]);
 }

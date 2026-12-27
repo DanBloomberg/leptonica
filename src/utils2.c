@@ -56,6 +56,7 @@
  *           char      *stringRemoveChars()
  *           char      *stringReplaceEachSubstr()
  *           char      *stringReplaceSubstr()
+ *           l_int32    stringFixDecimalPoints()
  *           L_DNA     *stringFindEachSubstr()
  *           l_int32    stringFindSubstr()
  *           l_uint8   *arrayReplaceEachSequence()
@@ -987,6 +988,59 @@ l_int32      nsrc, nsub1, nsub2, len, npre, loc;
     memcpy(dest + npre + nsub2, ptr + nsub1, nsrc - npre - nsub1);
     if (ploc) *ploc = npre + nsub2;
     return dest;
+}
+
+
+/*!
+ * \brief   stringFixDecimalPoints()
+ *
+ * \param[in,out]    str      string with numbers written by snprintf()
+ * \return  0 if OK, 1 on error
+ *
+ * <pre>
+ * Notes:
+ *      (1) The decimal point that snprintf() uses in "%f" depends on the
+ *          locale, and is a comma in many of them.  Formats like pdf and
+ *          PostScript require a period.  This changes each decimal point
+ *          of the current locale in %str to a period, in-place.
+ *      (2) It replaces every instance, so do not use it on a string that
+ *          can have the decimal point of the locale for another purpose.
+ *      (3) The decimal point can have more than one byte.  It is taken
+ *          from the output of snprintf(), because localeconv() is not
+ *          available on all platforms.
+ * </pre>
+ */
+l_ok
+stringFixDecimalPoints(char  *str)
+{
+char    point[32];
+char   *src, *dest;
+size_t  len;
+
+    if (!str)
+        return ERROR_INT("str not defined", __func__, 1);
+
+        /* Get the decimal point: what is between the digits of "0.0" */
+    snprintf(point, sizeof(point), "%.1f", 0.0);
+    len = strlen(point);
+    if (len < 3)
+        return ERROR_INT("decimal point not found", __func__, 1);
+    len -= 2;
+    memmove(point, point + 1, len);
+    point[len] = '\0';
+    if (!strcmp(point, "."))
+        return 0;
+
+    for (src = dest = str; *src; ) {
+        if (!strncmp(src, point, len)) {
+            *dest++ = '.';
+            src += len;
+        } else {
+            *dest++ = *src++;
+        }
+    }
+    *dest = '\0';
+    return 0;
 }
 
 
