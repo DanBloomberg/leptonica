@@ -224,7 +224,7 @@ l_int32   i, j, outsize, in_index, out_index;
          * array, assume the input array is all data, but strip
          * out the newlines during decoding.  This guarantees that
          * the allocated array is large enough. */
-    outsize = 3 * ((insize + 3) / 4) + 4;
+    outsize = (l_int32)(3 * (((l_int64)insize + 3) / 4) + 4);
     if ((bytea = (l_uint8 *)LEPT_CALLOC(outsize, sizeof(l_uint8))) == NULL)
         return (l_uint8 *)ERROR_PTR("bytea not made", __func__, NULL);
 

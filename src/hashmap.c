@@ -120,7 +120,12 @@ L_HASHMAP  *hmap;
     }
 
     hmap = (L_HASHMAP *)LEPT_CALLOC(1, sizeof(L_HASHMAP));
-    findNextLargerPrime(size, &tabsize);  /* at least 101 */
+    if (!hmap)
+        return (L_HASHMAP *)ERROR_PTR("hmap not made", __func__, NULL);
+    if (findNextLargerPrime(size, &tabsize)) {  /* at least 101 */
+        LEPT_FREE(hmap);
+        return (L_HASHMAP *)ERROR_PTR("prime not found", __func__, NULL);
+    }
     if ((hmap->hashtab =
         (L_HASHITEM **)LEPT_CALLOC(tabsize, sizeof(L_HASHITEM *))) == NULL) {
         LEPT_FREE(hmap);
@@ -260,6 +265,10 @@ L_HASHITEM  *hstore, *hitem, *next;
 
     if (!hmap)
         return ERROR_INT("hmap not defined", __func__, 1);
+    if (hmap->tabsize > MaxTabsize)
+        return ERROR_INT("hashtab already at max size", __func__, 1);
+    if (findNextLargerPrime(2 * (l_int32)hmap->tabsize, &tabsize))
+        return ERROR_INT("prime not found", __func__, 1);
 
         /* Put hash items in temporary storage in a single list,
          * successively adding each to the list head. */
@@ -274,7 +283,6 @@ L_HASHITEM  *hstore, *hitem, *next;
 
         /* Destroy the old hashtab and make a new one that is twice as big */
     LEPT_FREE(hmap->hashtab);
-    findNextLargerPrime(2 * hmap->tabsize, &tabsize);
     hmap->tabsize = tabsize;
     hmap->hashtab = (L_HASHITEM **)LEPT_CALLOC(tabsize, sizeof(L_HASHITEM *));
     if (hmap->hashtab == NULL) {
