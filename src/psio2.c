@@ -99,6 +99,7 @@
 #include <config_auto.h>
 #endif  /* HAVE_CONFIG_H */
 
+#include <math.h>
 #include <string.h>
 #include "allheaders.h"
 #include "utils_internal.h"
@@ -440,7 +441,8 @@ PIX       *pix;
  *                          to the PostScript origin (0,0) at the LL corner
  *                          of the page
  * \param[in]    wpt, hpt   rendered image size in pts
- * \param[in]    boxflag    1 to print out bounding box hint; 0 to skip
+ * \param[in]    boxflag    0 to print out bounding box hint and showpage;
+ *                          1 to skip both and use gsave and grestore
  * \return  PS string, or NULL on error
  *
  * <pre>
@@ -653,8 +655,11 @@ l_uint8  nib;
  *
  * <pre>
  * Notes:
- *      (1) PostScript needs a period as decimal point, so the numbers
- *          are written with l_formatFloat(), which does not depend on
+ *      (1) The DSC specification requires integers for %%BoundingBox.
+ *          This writes a box with integer corners that encloses the
+ *          image as it is placed by addPlacementPS(), which rounds
+ *          the origin and the size to 0.01 pt.
+ *      (2) The numbers have no fraction, so they do not depend on
  *          the locale.
  * </pre>
  */
@@ -665,14 +670,21 @@ addBoundingBoxPS(SARRAY    *sa,
                  l_float32  wpt,
                  l_float32  hpt)
 {
-char  bigbuf[Bufsize];
-char  fbuf[4][64];
+char       bigbuf[Bufsize];
+l_float64  x, y, w, h, urx, ury;
 
-    snprintf(bigbuf, sizeof(bigbuf), "%%%%BoundingBox: %s %s %s %s",
-             l_formatFloat(fbuf[0], sizeof(fbuf[0]), 7, 2, xpt),
-             l_formatFloat(fbuf[1], sizeof(fbuf[1]), 7, 2, ypt),
-             l_formatFloat(fbuf[2], sizeof(fbuf[2]), 7, 2, xpt + wpt),
-             l_formatFloat(fbuf[3], sizeof(fbuf[3]), 7, 2, ypt + hpt));
+        /* Origin and size in units of 0.01 pt */
+    x = floor(100.0 * xpt + 0.5);
+    y = floor(100.0 * ypt + 0.5);
+    w = floor(100.0 * wpt + 0.5);
+    h = floor(100.0 * hpt + 0.5);
+
+        /* Adding 0.0 changes the negative zero that ceil() gives for
+         * a number between -1.0 and 0.0 to zero, which has no sign */
+    urx = ceil((x + w) / 100.0) + 0.0;
+    ury = ceil((y + h) / 100.0) + 0.0;
+    snprintf(bigbuf, sizeof(bigbuf), "%%%%BoundingBox: %.0f %.0f %.0f %.0f",
+             floor(x / 100.0), floor(y / 100.0), urx, ury);
     sarrayAddString(sa, bigbuf, L_COPY);
 }
 
@@ -688,7 +700,9 @@ char  fbuf[4][64];
  * <pre>
  * Notes:
  *      (1) This adds the lines that translate and scale the image.
- *          See addBoundingBoxPS() for the format of the numbers.
+ *      (2) PostScript needs a period as decimal point, so the numbers
+ *          are written with l_formatFloat(), which does not depend on
+ *          the locale.
  * </pre>
  */
 static void
