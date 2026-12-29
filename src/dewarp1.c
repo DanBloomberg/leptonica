@@ -808,25 +808,24 @@ L_DEWARP  *prevdew;
     if (!dew)
         return ERROR_INT("dew not defined", __func__, 1);
 
-    dew->dewa = dewa;
     pageno = dew->pageno;
-    if (pageno < 0 || pageno > MaxPtrArraySize)
+    if (pageno < 0 || pageno >= MaxPtrArraySize)
         return ERROR_INT("pageno out of bounds", __func__, 1);
-    if (pageno > dewa->maxpage)
-        dewa->maxpage = pageno;
-    dewa->modelsready = 0;  /* force re-evaluation at application time */
 
-        /* Extend ptr array if necessary */
+        /* Extend ptr array if necessary.  Do not update maxpage
+         * until the arrays can hold this page: maxpage is used as
+         * an array bound by the accessors, so raising it before a
+         * failed extension would leave it beyond the allocation. */
     n = dewa->nalloc;
-    newsize = n;
-    if (pageno >= 2 * n)
-        newsize = 2 * pageno;
-    else if (pageno >= n)
-        newsize = 2 * n;
-    if (newsize > n) {
+    if (pageno >= n) {
+        newsize = pageno + 1;
         if (dewarpaExtendArraysToSize(dewa, newsize))
             return ERROR_INT("extension failed", __func__, 1);
     }
+    dew->dewa = dewa;
+    if (pageno > dewa->maxpage)
+        dewa->maxpage = pageno;
+    dewa->modelsready = 0;  /* force re-evaluation at application time */
 
     if ((prevdew = dewarpaGetDewarp(dewa, pageno)) != NULL)
         dewarpDestroy(&prevdew);
@@ -869,7 +868,7 @@ dewarpaExtendArraysToSize(L_DEWARPA  *dewa,
         return ERROR_INT("dewa not defined", __func__, 1);
     if (size <= 0)  /* belt & suspenders */
         return ERROR_INT("size <= 0", __func__, 1);
-    if (size >= MaxPtrArraySize)
+    if (size > MaxPtrArraySize)
         return ERROR_INT("size > max allowed pages; can't extend", __func__, 1);
 
     if (size > dewa->nalloc) {
@@ -901,7 +900,7 @@ dewarpaGetDewarp(L_DEWARPA  *dewa,
 {
     if (!dewa)
         return (L_DEWARP *)ERROR_PTR("dewa not defined", __func__, NULL);
-    if (index < 0 || index > dewa->maxpage) {
+    if (index < 0 || index > dewa->maxpage || index >= dewa->nalloc) {
         L_ERROR("index = %d is invalid; max index = %d\n",
                 __func__, index, dewa->maxpage);
         return NULL;
@@ -1516,7 +1515,12 @@ NUMA       *namodels;
             dewarpaDestroy(&dewa);
             return NULL;
         }
-        dewarpaInsertDewarp(dewa, dew);
+        if (dewarpaInsertDewarp(dewa, dew)) {
+            L_ERROR("insert fail for dew[%d]\n", __func__, i);
+            dewarpDestroy(&dew);
+            dewarpaDestroy(&dewa);
+            return NULL;
+        }
         numaAddNumber(namodels, dew->pageno);
     }
 
