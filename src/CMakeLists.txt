@@ -148,7 +148,10 @@ install(
   LIBRARY DESTINATION ${CMAKE_INSTALL_LIBDIR}
   ARCHIVE DESTINATION ${CMAKE_INSTALL_LIBDIR})
 install(EXPORT LeptonicaTargets DESTINATION ${leptonica_INSTALL_CMAKE_DIR})
-install(FILES ${hdr} ${CMAKE_BINARY_DIR}/src/endianness.h
+# utils_internal.h has prototypes of functions for use in the library only
+set(install_hdr ${hdr})
+list(FILTER install_hdr EXCLUDE REGEX "/utils_internal\\.h$")
+install(FILES ${install_hdr} ${CMAKE_BINARY_DIR}/src/endianness.h
         DESTINATION include/leptonica)
 
 # ##############################################################################

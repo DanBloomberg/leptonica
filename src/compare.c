@@ -110,6 +110,7 @@
 #include <string.h>
 #include <math.h>
 #include "allheaders.h"
+#include "utils_internal.h"
 
     /* Small enough to consider equal to 0.0, for plot output */
 static const l_float32  TINY = 0.00001f;
@@ -2801,6 +2802,7 @@ compareTilesByHisto(const NUMAA  *naa1,
                     PIXA         *pixadebug)
 {
 char       buf1[128], buf2[128];
+char       fbuf[2][64];
 l_int32    i, n;
 l_float32  wratio, hratio, score, minscore, dist;
 L_BMF     *bmf;
@@ -2875,7 +2877,9 @@ NUMA      *na1, *na2, *nadist, *nascore;
             numaGetFValue(nadist, i, &dist);
             numaGetFValue(nascore, i, &score);
             snprintf(buf2, sizeof(buf2),
-                 "Image %d\ndist = %5.3f, score = %5.3f", i, dist, score);
+                 "Image %d\ndist = %s, score = %s", i,
+                 l_formatFloat(fbuf[0], sizeof(fbuf[0]), 5, 3, dist),
+                 l_formatFloat(fbuf[1], sizeof(fbuf[1]), 5, 3, score));
             pix2 = pixAddTextlines(pix1, bmf, buf2, 0x0000ff00, L_ADD_BELOW);
             pixaAddPix(pixadebug, pix2, L_INSERT);
             pixDestroy(&pix1);
@@ -3168,7 +3172,7 @@ PIXA      *pixa1, *pixa2;
             pixaAddPix(pixa3, pix6, L_INSERT);
             pix7 = pixRead("/tmp/lept/comp/plot1.png");
             pix8 = pixScaleToSize(pix7, 700, 0);
-            snprintf(buf, sizeof(buf), "%5.3f", score);
+            l_formatFloat(buf, sizeof(buf), 5, 3, score);
             pix9 = pixAddTextlines(pix8, bmf, buf, 0x0000ff00, L_ADD_RIGHT);
             pixaAddPix(pixa3, pix9, L_INSERT);
             pix10 = pixaDisplayTiledInRows(pixa3, 32, 1000, 1.0, 0, 50, 0);

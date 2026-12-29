@@ -160,6 +160,7 @@
 #include <string.h>
 #include <math.h>
 #include "allheaders.h"
+#include "utils_internal.h"
 
 static l_int32 recogPrepareForDecoding(L_RECOG *recog, PIX *pixs,
                                        l_int32 debug);
@@ -711,7 +712,7 @@ L_RDID    *did;
         pix4 = pixErodeBrick(NULL, pix3, 5, 5);
         pixXor(pix4, pix4, pix3);
         numaGetFValue(nascore_s, i, &score);
-        snprintf(textstr, sizeof(textstr), "%5.3f", score);
+        l_formatFloat(textstr, sizeof(textstr), 5, 3, score);
         pix5 = pixAddTextlines(pix4, bmf, textstr, 1, L_ADD_BELOW);
         numaGetIValue(naxloc_s, i, &xloc);
         numaGetIValue(nadely_s, i, &dely);

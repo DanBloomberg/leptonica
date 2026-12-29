@@ -57,6 +57,8 @@
  *          char                *generateUncompressedPS()
  *          static void          getScaledParametersPS()
  *          static l_int32       convertByteToHexAscii()
+ *          static void          addBoundingBoxPS()
+ *          static void          addPlacementPS()
  *
  *     For jpeg compressed images (use dct compression)
  *          l_int32              convertJpegToPSEmbed()
@@ -99,6 +101,7 @@
 
 #include <string.h>
 #include "allheaders.h"
+#include "utils_internal.h"
 
 /* --------------------------------------------*/
 #if  USE_PSIO   /* defined in environ.h */
@@ -141,6 +144,10 @@ static void getScaledParametersPS(BOX *box, l_int32 wpix, l_int32 hpix,
                                   l_float32 *pxpt, l_float32 *pypt,
                                   l_float32 *pwpt, l_float32 *phpt);
 static void convertByteToHexAscii(l_uint8 byteval, char *pnib1, char *pnib2);
+static void addBoundingBoxPS(SARRAY *sa, l_float32 xpt, l_float32 ypt,
+                             l_float32 wpt, l_float32 hpt);
+static void addPlacementPS(SARRAY *sa, l_float32 xpt, l_float32 ypt,
+                           l_float32 wpt, l_float32 hpt);
 static l_ok convertJpegToPSString(const char *filein, char **poutstr,
                                   l_int32 *pnbytes, l_int32 x, l_int32 y,
                                   l_int32 res, l_float32 scale,
@@ -464,10 +471,7 @@ SARRAY  *sa;
     sa = sarrayCreate(0);
     sarrayAddString(sa, "%!Adobe-PS", L_COPY);
     if (boxflag == 0) {
-        snprintf(bigbuf, sizeof(bigbuf),
-                 "%%%%BoundingBox: %7.2f %7.2f %7.2f %7.2f",
-                 xpt, ypt, xpt + wpt, ypt + hpt);
-        sarrayAddString(sa, bigbuf, L_COPY);
+        addBoundingBoxPS(sa, xpt, ypt, wpt, hpt);
     } else {  /* boxflag == 1 */
         sarrayAddString(sa, "gsave", L_COPY);
     }
@@ -479,12 +483,7 @@ SARRAY  *sa;
     snprintf(bigbuf, sizeof(bigbuf),
             "/bpl %d string def         %%bpl as a string", psbpl);
     sarrayAddString(sa, bigbuf, L_COPY);
-    snprintf(bigbuf, sizeof(bigbuf),
-           "%7.2f %7.2f translate         %%set image origin in pts", xpt, ypt);
-    sarrayAddString(sa, bigbuf, L_COPY);
-    snprintf(bigbuf, sizeof(bigbuf),
-            "%7.2f %7.2f scale             %%set image size in pts", wpt, hpt);
-    sarrayAddString(sa, bigbuf, L_COPY);
+    addPlacementPS(sa, xpt, ypt, wpt, hpt);
     snprintf(bigbuf, sizeof(bigbuf),
             "%d %d %d                 %%image dimensions in pixels", w, h, bps);
     sarrayAddString(sa, bigbuf, L_COPY);
@@ -641,6 +640,77 @@ l_uint8  nib;
     else
         *pnib2 = 'a' + (nib - 10);
     return;
+}
+
+
+/*!
+ * \brief   addBoundingBoxPS()
+ *
+ * \param[in]    sa         lines of the PostScript file
+ * \param[in]    xpt, ypt   location of LL corner of image, in pts
+ * \param[in]    wpt, hpt   rendered image size in pts
+ * \return  void
+ *
+ * <pre>
+ * Notes:
+ *      (1) PostScript needs a period as decimal point, so the numbers
+ *          are written with l_formatFloat(), which does not depend on
+ *          the locale.
+ * </pre>
+ */
+static void
+addBoundingBoxPS(SARRAY    *sa,
+                 l_float32  xpt,
+                 l_float32  ypt,
+                 l_float32  wpt,
+                 l_float32  hpt)
+{
+char  bigbuf[Bufsize];
+char  fbuf[4][64];
+
+    snprintf(bigbuf, sizeof(bigbuf), "%%%%BoundingBox: %s %s %s %s",
+             l_formatFloat(fbuf[0], sizeof(fbuf[0]), 7, 2, xpt),
+             l_formatFloat(fbuf[1], sizeof(fbuf[1]), 7, 2, ypt),
+             l_formatFloat(fbuf[2], sizeof(fbuf[2]), 7, 2, xpt + wpt),
+             l_formatFloat(fbuf[3], sizeof(fbuf[3]), 7, 2, ypt + hpt));
+    sarrayAddString(sa, bigbuf, L_COPY);
+}
+
+
+/*!
+ * \brief   addPlacementPS()
+ *
+ * \param[in]    sa         lines of the PostScript file
+ * \param[in]    xpt, ypt   location of LL corner of image, in pts
+ * \param[in]    wpt, hpt   rendered image size in pts
+ * \return  void
+ *
+ * <pre>
+ * Notes:
+ *      (1) This adds the lines that translate and scale the image.
+ *          See addBoundingBoxPS() for the format of the numbers.
+ * </pre>
+ */
+static void
+addPlacementPS(SARRAY    *sa,
+               l_float32  xpt,
+               l_float32  ypt,
+               l_float32  wpt,
+               l_float32  hpt)
+{
+char  bigbuf[Bufsize];
+char  fbuf[2][64];
+
+    snprintf(bigbuf, sizeof(bigbuf),
+             "%s %s translate         %%set image origin in pts",
+             l_formatFloat(fbuf[0], sizeof(fbuf[0]), 7, 2, xpt),
+             l_formatFloat(fbuf[1], sizeof(fbuf[1]), 7, 2, ypt));
+    sarrayAddString(sa, bigbuf, L_COPY);
+    snprintf(bigbuf, sizeof(bigbuf),
+             "%s %s scale             %%set image size in pts",
+             l_formatFloat(fbuf[0], sizeof(fbuf[0]), 7, 2, wpt),
+             l_formatFloat(fbuf[1], sizeof(fbuf[1]), 7, 2, hpt));
+    sarrayAddString(sa, bigbuf, L_COPY);
 }
 
 
@@ -963,10 +1033,7 @@ SARRAY  *sa;
     sarrayAddString(sa, "%%DocumentData: Clean7Bit", L_COPY);
 
     if (var_PS_WRITE_BOUNDING_BOX == 1) {
-        snprintf(bigbuf, sizeof(bigbuf),
-                 "%%%%BoundingBox: %7.2f %7.2f %7.2f %7.2f",
-                 xpt, ypt, xpt + wpt, ypt + hpt);
-        sarrayAddString(sa, bigbuf, L_COPY);
+        addBoundingBoxPS(sa, xpt, ypt, wpt, hpt);
     }
 
     sarrayAddString(sa, "%%LanguageLevel: 2", L_COPY);
@@ -979,13 +1046,7 @@ SARRAY  *sa;
                     "/RawData currentfile /ASCII85Decode filter def", L_COPY);
     sarrayAddString(sa, "/Data RawData << >> /DCTDecode filter def", L_COPY);
 
-    snprintf(bigbuf, sizeof(bigbuf),
-        "%7.2f %7.2f translate         %%set image origin in pts", xpt, ypt);
-    sarrayAddString(sa, bigbuf, L_COPY);
-
-    snprintf(bigbuf, sizeof(bigbuf),
-        "%7.2f %7.2f scale             %%set image size in pts", wpt, hpt);
-    sarrayAddString(sa, bigbuf, L_COPY);
+    addPlacementPS(sa, xpt, ypt, wpt, hpt);
 
     if (spp == 1)
         sarrayAddString(sa, "/DeviceGray setcolorspace", L_COPY);
@@ -1345,10 +1406,7 @@ SARRAY  *sa;
     sarrayAddString(sa, "%%DocumentData: Clean7Bit", L_COPY);
 
     if (var_PS_WRITE_BOUNDING_BOX == 1) {
-        snprintf(bigbuf, sizeof(bigbuf),
-            "%%%%BoundingBox: %7.2f %7.2f %7.2f %7.2f",
-                    xpt, ypt, xpt + wpt, ypt + hpt);
-        sarrayAddString(sa, bigbuf, L_COPY);
+        addBoundingBoxPS(sa, xpt, ypt, wpt, hpt);
     }
 
     sarrayAddString(sa, "%%LanguageLevel: 2", L_COPY);
@@ -1359,13 +1417,7 @@ SARRAY  *sa;
     sarrayAddString(sa, "save", L_COPY);
     sarrayAddString(sa, "100 dict begin", L_COPY);
 
-    snprintf(bigbuf, sizeof(bigbuf),
-        "%7.2f %7.2f translate         %%set image origin in pts", xpt, ypt);
-    sarrayAddString(sa, bigbuf, L_COPY);
-
-    snprintf(bigbuf, sizeof(bigbuf),
-        "%7.2f %7.2f scale             %%set image size in pts", wpt, hpt);
-    sarrayAddString(sa, bigbuf, L_COPY);
+    addPlacementPS(sa, xpt, ypt, wpt, hpt);
 
     sarrayAddString(sa, "/DeviceGray setcolorspace", L_COPY);
 
@@ -1813,10 +1865,7 @@ SARRAY  *sa;
     sarrayAddString(sa, "%%DocumentData: Clean7Bit", L_COPY);
 
     if (var_PS_WRITE_BOUNDING_BOX == 1) {
-        snprintf(bigbuf, sizeof(bigbuf),
-                 "%%%%BoundingBox: %7.2f %7.2f %7.2f %7.2f",
-                 xpt, ypt, xpt + wpt, ypt + hpt);
-        sarrayAddString(sa, bigbuf, L_COPY);
+        addBoundingBoxPS(sa, xpt, ypt, wpt, hpt);
     }
 
     sarrayAddString(sa, "%%LanguageLevel: 3", L_COPY);
@@ -1825,13 +1874,7 @@ SARRAY  *sa;
     sarrayAddString(sa, bigbuf, L_COPY);
 
     sarrayAddString(sa, "save", L_COPY);
-    snprintf(bigbuf, sizeof(bigbuf),
-           "%7.2f %7.2f translate         %%set image origin in pts", xpt, ypt);
-    sarrayAddString(sa, bigbuf, L_COPY);
-
-    snprintf(bigbuf, sizeof(bigbuf),
-             "%7.2f %7.2f scale             %%set image size in pts", wpt, hpt);
-    sarrayAddString(sa, bigbuf, L_COPY);
+    addPlacementPS(sa, xpt, ypt, wpt, hpt);
 
         /* If there is a colormap, add the data; it is now owned by sa */
     if (cid->cmapdata85) {

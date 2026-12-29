@@ -62,6 +62,12 @@
  *           L_DNA     *arrayFindEachSequence()
  *           l_int32    arrayFindSequence()
  *
+ *       Floating point numbers as strings, independent of the locale
+ *       (internal; the prototypes are in utils_internal.h)
+ *           char      *l_formatFloat()
+ *           l_int32    l_parseFloat()
+ *           static l_int32  matchWordNoCase()
+ *
  *       Safe realloc
  *           void      *reallocNew()
  *
@@ -230,9 +236,11 @@
 #endif
 
 #include <errno.h>     /* for errno */
+#include <math.h>
 #include <string.h>
 #include <stddef.h>
 #include "allheaders.h"
+#include "utils_internal.h"
 
     /* Canonical directory for temp files.  Pathnames in this directory
      * are rewritten to use the root temp directory; see genPathname().
@@ -249,6 +257,13 @@ static const char  TempPathPrefix[] = "/tmp/lept";
     /* Root temp directory set by setLeptTempDir(); empty if not set */
 static char  LeptTempDir[L_TEMP_ROOT_SIZE] = "";
 
+    /* Powers of 10 that are exact as a double; used by l_parseFloat() */
+static const l_float64  PowersOf10[] = {
+    1e0,  1e1,  1e2,  1e3,  1e4,  1e5,  1e6,  1e7,  1e8,  1e9,  1e10, 1e11,
+    1e12, 1e13, 1e14, 1e15, 1e16, 1e17, 1e18, 1e19, 1e20, 1e21, 1e22};
+static const l_int32  MaxExactPowerOf10 = 22;
+
+static l_int32 matchWordNoCase(const char *str, const char *word);
 static l_int32 getTempRoot(char *root, size_t size);
 static l_int32 isTempPath(const char *path);
 
@@ -1274,6 +1289,276 @@ l_int32  i, j, found, lastpos;
         *pfound = TRUE;
     }
     return 0;
+}
+
+
+/*--------------------------------------------------------------------*
+ *    Floating point numbers as strings, independent of the locale    *
+ *--------------------------------------------------------------------*/
+    /* These two functions are not part of the public interface.  The
+     * prototypes are in utils_internal.h.  With NO_PROTOS, which is only
+     * defined by xtractprotos, they are left out, so that they are not
+     * put in allheaders.h. */
+#ifndef NO_PROTOS
+/*!
+ * \brief   l_formatFloat()
+ *
+ * \param[out]   buf         for the number as a string
+ * \param[in]    size        of %buf, in bytes
+ * \param[in]    width       minimum length of the string; a shorter number
+ *                           is padded with spaces on the left; use 0 for
+ *                           no padding
+ * \param[in]    precision   number of digits after the decimal point
+ * \param[in]    val         number to be written
+ * \return  buf, or NULL on error
+ *
+ * <pre>
+ * Notes:
+ *      (1) This writes the string that snprintf() gives for the format
+ *          "%<width>.<precision>f" in the "C" locale, and it does that
+ *          in every locale.  Use it for all numbers that are read by
+ *          another program or by l_parseFloat(), such as those in pdf,
+ *          PostScript and the serialized numa and pta.
+ *      (2) With "%f", snprintf() uses the decimal point of the current
+ *          locale, which is a comma in many of them.  A program that
+ *          uses the library may have set such a locale.  Here, each
+ *          run of characters that are not a digit or a sign is taken as
+ *          the decimal point and replaced by a period.  This does not
+ *          need to know the decimal point of the locale, which can have
+ *          more than one byte, and it does not change the locale, which
+ *          would not be thread-safe.
+ *      (3) Because %buf is returned, this can be used as an argument for
+ *          a "%s" in another format.  Then %buf must be large enough,
+ *          because NULL is returned if it is not.  For an l_float32,
+ *          64 bytes are enough with a precision up to 15; for an
+ *          l_float64, use 320 bytes plus the precision.
+ *      (4) Infinity and nan are written as snprintf() writes them.
+ * </pre>
+ */
+char *
+l_formatFloat(char      *buf,
+              size_t     size,
+              l_int32    width,
+              l_int32    precision,
+              l_float64  val)
+{
+char    *src, *dest;
+l_int32  n, len, npad, inpoint;
+
+    if (!buf || size == 0)
+        return (char *)ERROR_PTR("buf not defined", __func__, NULL);
+    buf[0] = '\0';
+    if (width < 0 || precision < 0)
+        return (char *)ERROR_PTR("invalid width or precision", __func__, NULL);
+
+    n = snprintf(buf, size, "%.*f", precision, val);
+    if (n < 0 || (size_t)n >= size || (size_t)width >= size) {
+        buf[0] = '\0';
+        return (char *)ERROR_PTR("buf too small", __func__, NULL);
+    }
+
+        /* A string with letters is "inf" or "nan", and is not changed */
+    for (src = buf; *src; src++) {
+        if ((*src >= 'a' && *src <= 'z') || (*src >= 'A' && *src <= 'Z'))
+            break;
+    }
+    if (*src == '\0') {
+        inpoint = 0;
+        for (src = dest = buf; *src; src++) {
+            if ((*src >= '0' && *src <= '9') || *src == '-' || *src == '+') {
+                *dest++ = *src;
+                inpoint = 0;
+            } else if (!inpoint) {  /* first byte of the decimal point */
+                *dest++ = '.';
+                inpoint = 1;
+            }
+        }
+        *dest = '\0';
+    }
+
+    len = strlen(buf);
+    if (len < width) {
+        npad = width - len;
+        memmove(buf + npad, buf, len + 1);
+        memset(buf, ' ', npad);
+    }
+    return buf;
+}
+
+
+/*!
+ * \brief   l_parseFloat()
+ *
+ * \param[in]    str     string that has a number at the beginning, after
+ *                       optional white space
+ * \param[out]   pval    the number; 0.0 if there is none
+ * \param[out]   pend    [optional] first character of %str after the
+ *                       number; %str if there is none
+ * \return  0 if OK, 1 on error or if %str does not begin with a number
+ *
+ * <pre>
+ * Notes:
+ *      (1) This reads a number like strtod() does in the "C" locale, and
+ *          it does that in every locale.  Use it in place of atof(),
+ *          strtod() and the "%f" of sscanf(), which expect the decimal
+ *          point of the current locale and stop at a period in a locale
+ *          that has a comma.
+ *      (2) The number is an optional sign, digits with an optional
+ *          period, and an optional exponent ("e" or "E", an optional
+ *          sign and digits).  There must be a digit before or after the
+ *          period.  "inf", "infinity" and "nan" are also read, in any
+ *          case, because "%f" writes them.  Hexadecimal numbers are not.
+ *      (3) No message is given if there is no number, so that this can
+ *          be used to test for one.  Use %pend to find out if all of the
+ *          string was read.
+ *      (4) The result is the double nearest to the number if that has
+ *          at most 15 significant digits and a decimal exponent between
+ *          -22 and 22.  A number that was written with "%f" or with
+ *          l_formatFloat() is read back unchanged if it is an l_float32,
+ *          or an l_float64 below 1e19.  For other numbers the result
+ *          can differ from strtod() in the last bits.
+ * </pre>
+ */
+l_ok
+l_parseFloat(const char   *str,
+             l_float64    *pval,
+             const char  **pend)
+{
+const char  *p, *q;
+l_int32      i, n, neg, expneg, ndigits, exp10, expval;
+l_uint64     mant, maxmant, maxexact, pow10;
+l_float64    val;
+
+    if (pend) *pend = str;
+    if (!pval)
+        return ERROR_INT("&val not defined", __func__, 1);
+    *pval = 0.0;
+    if (!str)
+        return ERROR_INT("str not defined", __func__, 1);
+
+        /* White space, as in the "C" locale, and the sign */
+    p = str;
+    while (*p == ' ' || (*p >= '\t' && *p <= '\r'))
+        p++;
+    neg = 0;
+    if (*p == '+' || *p == '-') {
+        neg = (*p == '-');
+        p++;
+    }
+
+    if ((n = matchWordNoCase(p, "infinity")) > 0 ||
+        (n = matchWordNoCase(p, "inf")) > 0) {
+        *pval = (neg) ? -HUGE_VAL : HUGE_VAL;
+        if (pend) *pend = p + n;
+        return 0;
+    }
+    if ((n = matchWordNoCase(p, "nan")) > 0) {
+        val = HUGE_VAL;
+        *pval = val - val;
+        if (pend) *pend = p + n;
+        return 0;
+    }
+
+        /* Collect the digits in an integer.  Digits that do not fit
+         * are not used, and only change the exponent. */
+    maxmant = (~(l_uint64)0) / 10;
+    mant = 0;
+    ndigits = 0;
+    exp10 = 0;
+    for (; *p >= '0' && *p <= '9'; p++, ndigits++) {
+        if (mant < maxmant)
+            mant = 10 * mant + (*p - '0');
+        else
+            exp10++;
+    }
+    if (*p == '.') {
+        for (q = p + 1; *q >= '0' && *q <= '9'; q++, ndigits++) {
+            if (mant < maxmant) {
+                mant = 10 * mant + (*q - '0');
+                exp10--;
+            }
+        }
+        if (ndigits > 0) p = q;
+    }
+    if (ndigits == 0)
+        return 1;
+
+        /* The exponent is only used if it has a digit */
+    if (*p == 'e' || *p == 'E') {
+        q = p + 1;
+        expneg = 0;
+        if (*q == '+' || *q == '-') {
+            expneg = (*q == '-');
+            q++;
+        }
+        if (*q >= '0' && *q <= '9') {
+            expval = 0;
+            for (; *q >= '0' && *q <= '9'; q++) {
+                if (expval < 100000)
+                    expval = 10 * expval + (*q - '0');
+            }
+            exp10 += (expneg) ? -expval : expval;
+            p = q;
+        }
+    }
+
+        /* Scale the integer.  If it is not exact as a double and has
+         * a fraction, such as a large number written with "%f", convert
+         * the integer part and the fraction separately; this keeps the
+         * result within the accuracy of a double.  Otherwise scale with
+         * exact powers of 10; a single step is correctly rounded.  The
+         * limits for the exponent are far outside of the range of a
+         * double, for an integer of up to 20 digits. */
+    maxexact = (l_uint64)1 << 53;
+    val = (l_float64)mant;
+    if (mant > maxexact && exp10 < 0 && exp10 >= -19) {
+        pow10 = 1;
+        for (i = 0; i < -exp10; i++)
+            pow10 *= 10;
+        val = (l_float64)(mant / pow10) +
+              (l_float64)(mant % pow10) / (l_float64)pow10;
+    } else if (mant != 0) {
+        exp10 = L_MAX(-400, L_MIN(400, exp10));
+        for (; exp10 > 0; exp10 -= n) {
+            n = L_MIN(exp10, MaxExactPowerOf10);
+            val *= PowersOf10[n];
+        }
+        for (; exp10 < 0; exp10 += n) {
+            n = L_MIN(-exp10, MaxExactPowerOf10);
+            val /= PowersOf10[n];
+        }
+    }
+
+    *pval = (neg) ? -val : val;
+    if (pend) *pend = p;
+    return 0;
+}
+#endif  /* !NO_PROTOS */
+
+
+/*!
+ * \brief   matchWordNoCase()
+ *
+ * \param[in]    str    string to be tested
+ * \param[in]    word   in lower case letters
+ * \return  length of %word if %str begins with it in any case, 0 if not
+ *
+ * <pre>
+ * Notes:
+ *      (1) This does not use tolower(), which depends on the locale.
+ * </pre>
+ */
+static l_int32
+matchWordNoCase(const char  *str,
+                const char  *word)
+{
+l_int32  i;
+
+    for (i = 0; word[i]; i++) {
+        if (str[i] != word[i] && str[i] != word[i] - 'a' + 'A')
+            return 0;
+    }
+    return i;
 }
 
 

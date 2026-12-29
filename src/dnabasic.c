@@ -156,6 +156,7 @@
 #include <math.h>
 #include "allheaders.h"
 #include "array_internal.h"
+#include "utils_internal.h"
 
     /* Bounds on initial array size */
 static const l_uint32 MaxDoubleArraySize = 100000000;  /* 100 M for dna */
@@ -963,9 +964,11 @@ L_DNA  *da;
 L_DNA *
 l_dnaReadStream(FILE  *fp)
 {
-l_int32    i, n, index, ret, version;
-l_float64  val, startx, delx;
-L_DNA     *da;
+char         buf1[512], buf2[512];  /* hardcoded below in fscanf */
+const char  *end1, *end2;
+l_int32      i, n, index, ret, version;
+l_float64    val, startx, delx;
+L_DNA       *da;
 
     if (!fp)
         return (L_DNA *)ERROR_PTR("stream not defined", __func__, NULL);
@@ -985,8 +988,11 @@ L_DNA     *da;
 
     if ((da = l_dnaCreate(n)) == NULL)
         return (L_DNA *)ERROR_PTR("da not made", __func__, NULL);
+        /* The numbers are read as strings and converted with
+         * l_parseFloat(), because "%lf" depends on the locale. */
     for (i = 0; i < n; i++) {
-        if (fscanf(fp, "  [%d] = %lf\n", &index, &val) != 2) {
+        if (fscanf(fp, "  [%d] = %511s\n", &index, buf1) != 2 ||
+            l_parseFloat(buf1, &val, &end1) || *end1 != '\0') {
             l_dnaDestroy(&da);
             return (L_DNA *)ERROR_PTR("bad input data", __func__, NULL);
         }
@@ -994,7 +1000,9 @@ L_DNA     *da;
     }
 
         /* Optional data */
-    if (fscanf(fp, "startx = %lf, delx = %lf\n", &startx, &delx) == 2)
+    if (fscanf(fp, "startx = %511[^,], delx = %511s\n", buf1, buf2) == 2 &&
+        !l_parseFloat(buf1, &startx, &end1) && *end1 == '\0' &&
+        !l_parseFloat(buf2, &delx, &end2) && *end2 == '\0')
         l_dnaSetParameters(da, startx, delx);
     return da;
 }
@@ -1066,6 +1074,7 @@ l_ok
 l_dnaWriteStream(FILE   *fp,
                  L_DNA  *da)
 {
+char       buf1[512], buf2[512];
 l_int32    i, n;
 l_float64  startx, delx;
 
@@ -1077,14 +1086,18 @@ l_float64  startx, delx;
     n = l_dnaGetCount(da);
     fprintf(fp, "\nL_Dna Version %d\n", DNA_VERSION_NUMBER);
     fprintf(fp, "Number of numbers = %d\n", n);
+        /* The numbers have a period as decimal point, in every locale */
     for (i = 0; i < n; i++)
-        fprintf(fp, "  [%d] = %f\n", i, da->array[i]);
+        fprintf(fp, "  [%d] = %s\n", i,
+                l_formatFloat(buf1, sizeof(buf1), 0, 6, da->array[i]));
     fprintf(fp, "\n");
 
         /* Optional data */
     l_dnaGetParameters(da, &startx, &delx);
     if (startx != 0.0 || delx != 1.0)
-        fprintf(fp, "startx = %f, delx = %f\n", startx, delx);
+        fprintf(fp, "startx = %s, delx = %s\n",
+                l_formatFloat(buf1, sizeof(buf1), 0, 6, startx),
+                l_formatFloat(buf2, sizeof(buf2), 0, 6, delx));
 
     return 0;
 }

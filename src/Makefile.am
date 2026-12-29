@@ -78,6 +78,9 @@ pkginclude_HEADERS = allheaders.h alltypes.h                    \
  readbarcode.h recog.h regutils.h stack.h                       \
  stringcode.h sudoku.h watershed.h
 
+# Prototypes of functions for use in the library only; not installed
+noinst_HEADERS = utils_internal.h
+
 LDADD = libleptonica.la
 
 EXTRA_DIST = hmttemplate1.txt hmttemplate2.txt                  \

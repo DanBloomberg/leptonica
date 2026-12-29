@@ -129,6 +129,7 @@
 #endif  /* _MSC_VER */
 #include <fcntl.h>
 #include "allheaders.h"
+#include "utils_internal.h"
 
 /* ---------------------------------------------------------*/
 #if  HAVE_LIBTIFF && HAVE_LIBJPEG   /* defined in environ.h */
@@ -1328,7 +1329,7 @@ l_uint32   uval, uval2;
                 return ERROR_INT("custom tag(s) not written", __func__, 1);
             }
         } else if (!strcmp(type, "l_float64")) {
-            if (sscanf(sval, "%lf", &dval) == 1) {
+            if (l_parseFloat(sval, &dval, NULL) == 0) {
                 TIFFSetField(tif, tagval, dval);
             } else {
                 lept_stderr("val %s not of type %s\n", sval, type);

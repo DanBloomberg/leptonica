@@ -89,6 +89,7 @@
 #include <string.h>
 #include <math.h>
 #include "allheaders.h"
+#include "utils_internal.h"
 
 
 /*------------------------------------------------------------------*
@@ -3430,6 +3431,7 @@ pixSplitDistributionFgBg(PIX       *pixs,
                          PIX      **ppixdb)
 {
 char       buf[256];
+char       fbuf[64];
 l_int32    thresh;
 l_float32  avefg, avebg, maxnum;
 GPLOT     *gplot;
@@ -3472,7 +3474,8 @@ PIX       *pixg;
         numaGetMax(na, &maxnum, NULL);
         nay = numaMakeConstant(0, 2);
         numaReplaceNumber(nay, 1, (l_int32)(0.5 * maxnum));
-        snprintf(buf, sizeof(buf), "score fract = %3.1f", scorefract);
+        snprintf(buf, sizeof(buf), "score fract = %s",
+                 l_formatFloat(fbuf, sizeof(fbuf), 3, 1, scorefract));
         gplotAddPlot(gplot, nax, nay, GPLOT_LINES, buf);
         *ppixdb = gplotMakeOutputPix(gplot);
         gplotDestroy(&gplot);

@@ -109,6 +109,7 @@
 #include <string.h>
 #include <math.h>
 #include "allheaders.h"
+#include "utils_internal.h"
 
 /* --------------------------------------------*/
 #if  USE_PDFIO   /* defined in environ.h */
@@ -1953,6 +1954,7 @@ generateContentStringPdf(L_PDF_DATA  *lpd)
 {
 char      *buf;
 char      *cstr;
+char       fbuf[4][64];
 l_int32    i, bufsize;
 l_float32  xpt, ypt, wpt, hpt;
 SARRAY    *sa;
@@ -1965,9 +1967,13 @@ SARRAY    *sa;
     for (i = 0; i < lpd->n; i++) {
         ptaGetPt(lpd->xy, i, &xpt, &ypt);
         ptaGetPt(lpd->wh, i, &wpt, &hpt);
+            /* Pdf needs a period as decimal point, in every locale */
         snprintf(buf, bufsize,
-                 "q %.4f %.4f %.4f %.4f %.4f %.4f cm /Im%d Do Q\n",
-                 wpt, 0.0, 0.0, hpt, xpt, ypt, i + 1);
+                 "q %s 0.0000 0.0000 %s %s %s cm /Im%d Do Q\n",
+                 l_formatFloat(fbuf[0], sizeof(fbuf[0]), 0, 4, wpt),
+                 l_formatFloat(fbuf[1], sizeof(fbuf[1]), 0, 4, hpt),
+                 l_formatFloat(fbuf[2], sizeof(fbuf[2]), 0, 4, xpt),
+                 l_formatFloat(fbuf[3], sizeof(fbuf[3]), 0, 4, ypt), i + 1);
         sarrayAddString(sa, buf, L_COPY);
     }
     cstr = sarrayToString(sa, 0);
@@ -2899,13 +2905,15 @@ getPdfMediaBoxSizes(const char  *fname,
                     l_int32     *pmedw,
                     l_int32     *pmedh)
 {
-l_uint8   *data;
-l_int32    i, n, format, ret, loc;
-l_float32  fval, ignore1, ignore2, w, h;
-size_t     nread;
-L_DNA     *dna;   /* mediabox locations */
-NUMA      *naw;   /* mediabox widths */
-NUMA      *nah;   /* mediabox heights */
+const char  *str;
+l_uint8     *data;
+l_int32      i, j, n, format, loc;
+l_float32    fval;
+l_float64    box[4];
+size_t       nread;
+L_DNA       *dna;   /* mediabox locations */
+NUMA        *naw;   /* mediabox widths */
+NUMA        *nah;   /* mediabox heights */
 
     if (pnaw) *pnaw = NULL;
     if (pnah) *pnah = NULL;
@@ -2938,15 +2946,26 @@ NUMA      *nah;   /* mediabox heights */
     nah = numaCreate(n);
     for (i = 0; i < n; i++) {
         l_dnaGetIValue(dna, i, &loc);
-        ret = sscanf((char *)&data[loc], "/MediaBox [ %f %f %f %f",
-                     &ignore1, &ignore2, &w, &h);
-        if (ret != 4) {
+            /* Read "/MediaBox [ x y w h" with l_parseFloat(), which
+             * expects a period as decimal point in every locale */
+        str = (const char *)&data[loc] + strlen("/MediaBox");
+        while (*str == ' ' || (*str >= '\t' && *str <= '\r'))
+            str++;
+        j = 0;
+        if (*str == '[') {
+            str++;
+            for (j = 0; j < 4; j++) {
+                if (l_parseFloat(str, &box[j], &str))
+                    break;
+            }
+        }
+        if (j != 4) {
             L_ERROR("mediabox sizes not found for item %d at loc %d\n",
                     __func__, i, loc);
             continue;
         }
-        numaAddNumber(naw, w);
-        numaAddNumber(nah, h);
+        numaAddNumber(naw, box[2]);
+        numaAddNumber(nah, box[3]);
     }
     LEPT_FREE(data);
     l_dnaDestroy(&dna);
