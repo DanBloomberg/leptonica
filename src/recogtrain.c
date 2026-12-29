@@ -758,8 +758,7 @@ PTA       *ptac;
  *          (b) Generate the (possibly) modified bitmaps.
  *          (c) Compute centroid and fg area data for both unscaled and
  *              modified bitmaps.
- *          (d) Truncate the pixaa, ptaa and numaa arrays down from
- *              256 to the actual size.
+ *          (d) Truncate the pixaa, ptaa and numaa arrays to the actual size.
  *      (6) Putting these operations here makes it simple to recompute
  *          the recog with different modifications on the bitmaps.
  *      (7) Call recogShowContent() to display the templates, both
@@ -795,7 +794,7 @@ L_RECOG   *recog;
     }
 
         /* Generate the storage for the possibly-scaled training bitmaps */
-    size = recog->maxarraysize;
+    size = recog->setsize;
     paa = pixaaCreate(size);
     pixa = pixaCreate(1);
     pixaaInitFull(paa, pixa);
