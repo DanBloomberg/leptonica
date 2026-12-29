@@ -239,9 +239,9 @@ PIX     *pix;
         return 1;
     }
 
-    recogAddSample(recog, pix, debug);
+    ret = recogAddSample(recog, pix, debug);
     pixDestroy(&pix);
-    return 0;
+    return ret;
 }
 
 
@@ -851,6 +851,10 @@ L_RECOG   *recog;
             } else {
                 L_ERROR("failed: modified template for class %d, sample %d\n",
                         __func__, i, j);
+                pixDestroy(&pix);
+                pixaDestroy(&pixa);
+                recogDestroy(precog);
+                return 1;
             }
             pixDestroy(&pix);
         }
