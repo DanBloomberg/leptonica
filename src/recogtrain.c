@@ -165,6 +165,7 @@
 #include <string.h>
 #include "allheaders.h"
 #include "pix_internal.h"
+#include "utils_internal.h"
 
     /* Static functions */
 static l_int32 recogTemplatesAreOK(L_RECOG *recog, l_int32 minsize,
@@ -2172,6 +2173,7 @@ pixDisplayOutliers(const PIXA  *pixas,
 {
 char      *text;
 char       buf[16];
+char       fbuf[64];
 l_int32    i, n;
 l_float32  fval;
 PIX       *pix1, *pix2;
@@ -2191,7 +2193,8 @@ PIXA      *pixa1;
         pix2 = pixAddBlackOrWhiteBorder(pix1, 25, 25, 0, 0, L_GET_WHITE_VAL);
         text = pixGetText(pix1);
         numaGetFValue(nas, i, &fval);
-        snprintf(buf, sizeof(buf), "'%s': %5.2f", text, fval);
+        snprintf(buf, sizeof(buf), "'%s': %s", text,
+                 l_formatFloat(fbuf, sizeof(fbuf), 5, 2, fval));
         pixSetText(pix2, buf);
         pixaAddPix(pixa1, pix2, L_INSERT);
         pixDestroy(&pix1);
@@ -2228,6 +2231,7 @@ recogDisplayOutlier(L_RECOG   *recog,
                     l_float32  maxscore)
 {
 char   buf[64];
+char   fbuf[64];
 PIX   *pix1, *pix2, *pix3, *pix4, *pix5;
 PIXA  *pixa;
 
@@ -2242,8 +2246,8 @@ PIXA  *pixa;
     pixaAddPix(pixa, pix2, L_INSERT);
     pixaAddPix(pixa, pix3, L_INSERT);
     pix4 = pixaDisplayTiledInRows(pixa, 32, 400, 2.0, 0, 12, 2);
-    snprintf(buf, sizeof(buf), "C=%d, BAC=%d, S=%4.2f", iclass, maxclass,
-             maxscore);
+    snprintf(buf, sizeof(buf), "C=%d, BAC=%d, S=%s", iclass, maxclass,
+             l_formatFloat(fbuf, sizeof(fbuf), 4, 2, maxscore));
     pix5 = pixAddSingleTextblock(pix4, recog->bmf, buf, 0xff000000,
                                  L_ADD_BELOW, NULL);
     pixDestroy(&pix4);
@@ -2374,6 +2378,7 @@ recogShowMatch(L_RECOG   *recog,
                l_float32  score)
 {
 char    buf[32];
+char    fbuf[64];
 char   *text;
 L_BMF  *bmf;
 PIX    *pix3, *pix4, *pix5, *pixd;
@@ -2406,7 +2411,8 @@ PIXA   *pixa;
     if (bmf) {
         pix5 = pixAddBorderGeneral(pix4, 55, 55, 0, 0, 0xffffff00);
         recogGetClassString(recog, index, &text);
-        snprintf(buf, sizeof(buf), "C=%s, S=%4.3f, I=%d", text, score, index);
+        snprintf(buf, sizeof(buf), "C=%s, S=%s, I=%d", text,
+                 l_formatFloat(fbuf, sizeof(fbuf), 4, 3, score), index);
         pixd = pixAddSingleTextblock(pix5, bmf, buf, 0xff000000,
                                      L_ADD_BELOW, NULL);
         pixDestroy(&pix5);

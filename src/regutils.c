@@ -69,6 +69,7 @@
 #include <config_auto.h>
 #endif  /* HAVE_CONFIG_H */
 
+#include <locale.h>
 #include <string.h>
 #include "allheaders.h"
 
@@ -117,6 +118,12 @@ static char *getRootNameFromArgv0(const char *argv0);
  *              The display field in rp is TRUE, and this is used by
  *              pixDisplayWithTitle().
  *      (2) See regutils.h for examples of usage.
+ *      (3) The locale is taken from the environment, as many programs
+ *          that use the library do.  The results must not depend on it.
+ *          To test that, generate the golden files in the "C" locale
+ *          and compare in a locale with a decimal comma, e.g.,
+ *              LC_ALL=C ./pdfio1_reg generate
+ *              LC_ALL=de_DE.UTF-8 ./pdfio1_reg compare
  * </pre>
  */
 l_ok
@@ -138,6 +145,7 @@ L_REGPARAMS  *rp;
         return ERROR_INT("invalid root", __func__, 1);
 
     setLeptDebugOK(1);  /* required for testing */
+    setlocale(LC_ALL, "");  /* use the locale of the environment */
 
     rp = (L_REGPARAMS *)LEPT_CALLOC(1, sizeof(L_REGPARAMS));
     *prp = rp;

@@ -151,6 +151,7 @@
 
 #include <string.h>
 #include "allheaders.h"
+#include "utils_internal.h"
 
 #define Bufsize 512  /* hardcoded below in fscanf */
 
@@ -325,6 +326,7 @@ gplotAddPlot(GPLOT       *gplot,
              const char  *plotlabel)
 {
 char       buf[Bufsize];
+char       fbuf[2][64];
 char       emptystring[] = "";
 char      *datastr, *title;
 l_int32    n, i;
@@ -370,7 +372,10 @@ SARRAY    *sa;
         else
             valx = startx + i * delx;
         numaGetFValue(nay, i, &valy);
-        snprintf(buf, Bufsize, "%f %f\n", valx, valy);
+            /* Gnuplot needs a period as decimal point, in every locale */
+        snprintf(buf, Bufsize, "%s %s\n",
+                 l_formatFloat(fbuf[0], sizeof(fbuf[0]), 0, 6, valx),
+                 l_formatFloat(fbuf[1], sizeof(fbuf[1]), 0, 6, valy));
         sarrayAddString(sa, buf, L_COPY);
     }
     datastr = sarrayToString(sa, 0);

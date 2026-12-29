@@ -170,6 +170,7 @@
 #include <math.h>
 #include "allheaders.h"
 #include "array_internal.h"
+#include "utils_internal.h"
 
     /* Bounds on initial array size */
 static const l_uint32 MaxFloatArraySize = 100000000;  /* 100 M for numa */
@@ -311,7 +312,7 @@ numaCreateFromString(const char  *str)
 {
 char      *substr;
 l_int32    i, n, nerrors;
-l_float32  val;
+l_float64  val;
 NUMA      *na;
 SARRAY    *sa;
 
@@ -325,7 +326,7 @@ SARRAY    *sa;
     nerrors = 0;
     for (i = 0; i < n; i++) {
         substr = sarrayGetString(sa, i, L_NOCOPY);
-        if (sscanf(substr, "%f", &val) != 1) {
+        if (l_parseFloat(substr, &val, NULL)) {
             L_ERROR("substr %d not float\n", __func__, i);
             nerrors++;
         } else {
@@ -1053,9 +1054,11 @@ NUMA  *na;
 NUMA *
 numaReadStream(FILE  *fp)
 {
-l_int32    i, n, index, ret, version;
-l_float32  val, startx, delx;
-NUMA      *na;
+char         buf1[64], buf2[64];  /* hardcoded below in fscanf */
+const char  *end1, *end2;
+l_int32      i, n, index, ret, version;
+l_float64    val, startx, delx;
+NUMA        *na;
 
     if (!fp)
         return (NUMA *)ERROR_PTR("stream not defined", __func__, NULL);
@@ -1075,8 +1078,11 @@ NUMA      *na;
     if ((na = numaCreate(n)) == NULL)
         return (NUMA *)ERROR_PTR("na not made", __func__, NULL);
 
+        /* The numbers are read as strings and converted with
+         * l_parseFloat(), because "%f" depends on the locale. */
     for (i = 0; i < n; i++) {
-        if (fscanf(fp, "  [%d] = %f\n", &index, &val) != 2) {
+        if (fscanf(fp, "  [%d] = %63s\n", &index, buf1) != 2 ||
+            l_parseFloat(buf1, &val, &end1) || *end1 != '\0') {
             numaDestroy(&na);
             return (NUMA *)ERROR_PTR("bad input data", __func__, NULL);
         }
@@ -1084,7 +1090,9 @@ NUMA      *na;
     }
 
         /* Optional data */
-    if (fscanf(fp, "startx = %f, delx = %f\n", &startx, &delx) == 2)
+    if (fscanf(fp, "startx = %63[^,], delx = %63s\n", buf1, buf2) == 2 &&
+        !l_parseFloat(buf1, &startx, &end1) && *end1 == '\0' &&
+        !l_parseFloat(buf2, &delx, &end2) && *end2 == '\0')
         numaSetParameters(na, startx, delx);
 
     return na;
@@ -1186,6 +1194,7 @@ l_ok
 numaWriteStream(FILE  *fp,
                 NUMA  *na)
 {
+char       buf1[64], buf2[64];
 l_int32    i, n;
 l_float32  startx, delx;
 
@@ -1197,14 +1206,18 @@ l_float32  startx, delx;
     n = numaGetCount(na);
     fprintf(fp, "\nNuma Version %d\n", NUMA_VERSION_NUMBER);
     fprintf(fp, "Number of numbers = %d\n", n);
+        /* The numbers have a period as decimal point, in every locale */
     for (i = 0; i < n; i++)
-        fprintf(fp, "  [%d] = %f\n", i, na->array[i]);
+        fprintf(fp, "  [%d] = %s\n", i,
+                l_formatFloat(buf1, sizeof(buf1), 0, 6, na->array[i]));
     fprintf(fp, "\n");
 
         /* Optional data */
     numaGetParameters(na, &startx, &delx);
     if (startx != 0.0 || delx != 1.0)
-        fprintf(fp, "startx = %f, delx = %f\n", startx, delx);
+        fprintf(fp, "startx = %s, delx = %s\n",
+                l_formatFloat(buf1, sizeof(buf1), 0, 6, startx),
+                l_formatFloat(buf2, sizeof(buf2), 0, 6, delx));
 
     return 0;
 }

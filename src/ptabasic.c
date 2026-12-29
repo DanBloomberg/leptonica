@@ -98,6 +98,7 @@
 #include "allheaders.h"
 #include "array_internal.h"
 #include "pix_internal.h"
+#include "utils_internal.h"
 
 static const l_uint32 MaxArraySize = 100000000;    /* 100 million */
 static const l_uint32 MaxPtrArraySize = 10000000;  /* 10 million */
@@ -663,10 +664,12 @@ PTA   *pta;
 PTA *
 ptaReadStream(FILE  *fp)
 {
-char       typestr[128];  /* hardcoded below in fscanf */
-l_int32    i, n, ix, iy, type, version;
-l_float32  x, y;
-PTA       *pta;
+char         typestr[128];  /* hardcoded below in fscanf */
+char         buf1[64], buf2[64];  /* hardcoded below in fscanf */
+const char  *end1, *end2;
+l_int32      i, n, ix, iy, type, version;
+l_float64    x, y;
+PTA         *pta;
 
     if (!fp)
         return (PTA *)ERROR_PTR("stream not defined", __func__, NULL);
@@ -691,7 +694,11 @@ PTA       *pta;
         return (PTA *)ERROR_PTR("pta not made", __func__, NULL);
     for (i = 0; i < n; i++) {
         if (type == 0) {  /* data is float */
-            if (fscanf(fp, "   (%f, %f)\n", &x, &y) != 2) {
+                /* The numbers are read as strings and converted with
+                 * l_parseFloat(), because "%f" depends on the locale. */
+            if (fscanf(fp, "   (%63[^,], %63[^)])\n", buf1, buf2) != 2 ||
+                l_parseFloat(buf1, &x, &end1) || *end1 != '\0' ||
+                l_parseFloat(buf2, &y, &end2) || *end2 != '\0') {
                 ptaDestroy(&pta);
                 return (PTA *)ERROR_PTR("error reading floats", __func__, NULL);
             }
@@ -810,6 +817,7 @@ ptaWriteStream(FILE    *fp,
                PTA     *pta,
                l_int32  type)
 {
+char       buf1[64], buf2[64];
 l_int32    i, n, ix, iy;
 l_float32  x, y;
 
@@ -826,8 +834,11 @@ l_float32  x, y;
         fprintf(fp, " Number of pts = %d; format = integer\n", n);
     for (i = 0; i < n; i++) {
         if (type == 0) {  /* data is float */
+                /* With a period as decimal point, in every locale */
             ptaGetPt(pta, i, &x, &y);
-            fprintf(fp, "   (%f, %f)\n", x, y);
+            fprintf(fp, "   (%s, %s)\n",
+                    l_formatFloat(buf1, sizeof(buf1), 0, 6, x),
+                    l_formatFloat(buf2, sizeof(buf2), 0, 6, y));
         } else {   /* data is integer */
             ptaGetIPt(pta, i, &ix, &iy);
             fprintf(fp, "   (%d, %d)\n", ix, iy);

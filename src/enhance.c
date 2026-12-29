@@ -121,6 +121,7 @@
 
 #include <math.h>
 #include "allheaders.h"
+#include "utils_internal.h"
 
     /* Scales contrast enhancement factor to have a useful range
      * between 0.0 and 1.0 */
@@ -1802,6 +1803,7 @@ pixMosaicColorShiftRGB(PIX       *pixs,
                        l_int32    nincr)
 {
 char       buf[64];
+char       fbuf[3][64];
 l_int32    i, w, h;
 l_float32  del, ratio;
 L_BMF     *bmf;
@@ -1838,8 +1840,10 @@ PIXA      *pixa;
     pix1 = pixScaleToSize(pixs, 400, 0);
     for (i = 0, del = - nincr * delta; i < 2 * nincr + 1; i++, del += delta) {
         pix2 = pixColorShiftRGB(pix1, roff + del, goff, boff);
-        snprintf(buf, sizeof(buf), "%4.2f, %4.2f, %4.2f",
-                 roff + del, goff, boff);
+        snprintf(buf, sizeof(buf), "%s, %s, %s",
+                 l_formatFloat(fbuf[0], sizeof(fbuf[0]), 4, 2, roff + del),
+                 l_formatFloat(fbuf[1], sizeof(fbuf[1]), 4, 2, goff),
+                 l_formatFloat(fbuf[2], sizeof(fbuf[2]), 4, 2, boff));
         pix3 = pixAddSingleTextblock(pix2, bmf, buf, 0xff000000,
                                      L_ADD_BELOW, 0);
         pixaAddPix(pixa, pix3, L_INSERT);
@@ -1847,8 +1851,10 @@ PIXA      *pixa;
     }
     for (i = 0, del = - nincr * delta; i < 2 * nincr + 1; i++, del += delta) {
         pix2 = pixColorShiftRGB(pix1, roff, goff + del, boff);
-        snprintf(buf, sizeof(buf), "%4.2f, %4.2f, %4.2f",
-                 roff, goff + del, boff);
+        snprintf(buf, sizeof(buf), "%s, %s, %s",
+                 l_formatFloat(fbuf[0], sizeof(fbuf[0]), 4, 2, roff),
+                 l_formatFloat(fbuf[1], sizeof(fbuf[1]), 4, 2, goff + del),
+                 l_formatFloat(fbuf[2], sizeof(fbuf[2]), 4, 2, boff));
         pix3 = pixAddSingleTextblock(pix2, bmf, buf, 0xff000000,
                                      L_ADD_BELOW, 0);
         pixaAddPix(pixa, pix3, L_INSERT);
@@ -1856,8 +1862,10 @@ PIXA      *pixa;
     }
     for (i = 0, del = - nincr * delta; i < 2 * nincr + 1; i++, del += delta) {
         pix2 = pixColorShiftRGB(pix1, roff, goff, boff + del);
-        snprintf(buf, sizeof(buf), "%4.2f, %4.2f, %4.2f",
-                 roff, goff, boff + del);
+        snprintf(buf, sizeof(buf), "%s, %s, %s",
+                 l_formatFloat(fbuf[0], sizeof(fbuf[0]), 4, 2, roff),
+                 l_formatFloat(fbuf[1], sizeof(fbuf[1]), 4, 2, goff),
+                 l_formatFloat(fbuf[2], sizeof(fbuf[2]), 4, 2, boff + del));
         pix3 = pixAddSingleTextblock(pix2, bmf, buf, 0xff000000,
                                      L_ADD_BELOW, 0);
         pixaAddPix(pixa, pix3, L_INSERT);

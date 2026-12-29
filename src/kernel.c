@@ -56,6 +56,7 @@
  *            L_KERNEL   *kernelReadStream()
  *            l_int32     kernelWrite()
  *            l_int32     kernelWriteStream()
+ *            static l_int32  kernelReadFloat()
  *
  *         Making a kernel from a compiled string
  *            L_KERNEL   *kernelCreateFromString()
@@ -87,9 +88,15 @@
 #include <string.h>
 #include <math.h>
 #include "allheaders.h"
+#include "utils_internal.h"
 
     /* Array size must be > 0 and not larger than this */
 static const l_uint32  MaxArraySize = 100000;
+
+    /* Width of a number in a serialized kernel */
+#define  KERNEL_FIELD_WIDTH   15
+
+static l_int32 kernelReadFloat(FILE *fp, l_float32 *pval);
 
 /*------------------------------------------------------------------------*
  *                           Create / Destroy                             *
@@ -566,7 +573,7 @@ L_KERNEL  *kel;
 
     for (i = 0; i < sy; i++) {
         for (j = 0; j < sx; j++)
-            ignore = fscanf(fp, "%15f", &kel->data[i][j]);
+            ignore = kernelReadFloat(fp, &kel->data[i][j]);
         ignore = fscanf(fp, "\n");
     }
     ignore = fscanf(fp, "\n");
@@ -613,6 +620,7 @@ l_ok
 kernelWriteStream(FILE      *fp,
                   L_KERNEL  *kel)
 {
+char     buf[64];
 l_int32  sx, sy, cx, cy, i, j;
 
     if (!fp)
@@ -624,12 +632,70 @@ l_int32  sx, sy, cx, cy, i, j;
     fprintf(fp, "  Kernel Version %d\n", KERNEL_VERSION_NUMBER);
     fprintf(fp, "  sy = %d, sx = %d, cy = %d, cx = %d\n", sy, sx, cy, cx);
     for (i = 0; i < sy; i++) {
+            /* The numbers have a period as decimal point, in every locale */
         for (j = 0; j < sx; j++)
-            fprintf(fp, "%15.4f", kel->data[i][j]);
+            fprintf(fp, "%s", l_formatFloat(buf, sizeof(buf),
+                                            KERNEL_FIELD_WIDTH, 4,
+                                            kel->data[i][j]));
         fprintf(fp, "\n");
     }
     fprintf(fp, "\n");
 
+    return 0;
+}
+
+
+/*!
+ * \brief   kernelReadFloat()
+ *
+ * \param[in]    fp     file stream
+ * \param[out]   pval   number that was read; not changed if there is none
+ * \return  0 if OK, 1 if no number was read
+ *
+ * <pre>
+ * Notes:
+ *      (1) This reads a number of up to 15 characters, like fscanf()
+ *          with the format "%15f" does in the "C" locale.  It gives
+ *          the same result in every locale, because the number is
+ *          converted with l_parseFloat().
+ *      (2) As with fscanf(), a number ends at white space, after 15
+ *          characters, or before a character that cannot continue it,
+ *          such as the sign of the next number.
+ * </pre>
+ */
+static l_int32
+kernelReadFloat(FILE       *fp,
+                l_float32  *pval)
+{
+char       buf[KERNEL_FIELD_WIDTH + 1];
+l_int32    c, n, prev;
+l_float64  val;
+
+    do {
+        c = fgetc(fp);
+    } while (c == ' ' || (c >= '\t' && c <= '\r'));
+
+    n = 0;
+    prev = 0;
+    while (c != EOF && n < KERNEL_FIELD_WIDTH) {
+        if (c == '+' || c == '-') {  /* at the beginning or in an exponent */
+            if (n > 0 && prev != 'e' && prev != 'E')
+                break;
+        } else if (!(c >= '0' && c <= '9') && c != '.' &&
+                   !(c >= 'a' && c <= 'z') && !(c >= 'A' && c <= 'Z')) {
+            break;
+        }
+        buf[n++] = c;
+        prev = c;
+        c = fgetc(fp);
+    }
+    if (c != EOF)
+        ungetc(c, fp);
+    buf[n] = '\0';
+
+    if (l_parseFloat(buf, &val, NULL))
+        return 1;
+    *pval = val;
     return 0;
 }
 
@@ -1030,7 +1096,7 @@ parseStringForNumbers(const char  *str,
 {
 char      *newstr, *head;
 char      *tail = NULL;
-l_float32  val;
+l_float64  val;
 NUMA      *na;
 
     if (!str)
@@ -1040,7 +1106,7 @@ NUMA      *na;
     na = numaCreate(0);
     head = strtokSafe(newstr, seps, &tail);
     while (head != NULL) {
-        val = atof(head);
+        l_parseFloat(head, &val, NULL);  /* 0.0 if not a number */
         numaAddNumber(na, val);
         LEPT_FREE(head);
         head = strtokSafe(NULL, seps, &tail);

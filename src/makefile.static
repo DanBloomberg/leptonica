@@ -242,7 +242,8 @@ LEPTLIB_H =	allheaders.h alltypes.h \
 		pix.h pix_internal.h \
 		ptra.h queue.h rbtree.h \
 		readbarcode.h recog.h regutils.h \
-		stack.h stringcode.h sudoku.h watershed.h
+		stack.h stringcode.h sudoku.h utils_internal.h \
+		watershed.h
 
 ##################################################################
 
