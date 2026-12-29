@@ -441,7 +441,8 @@ PIX       *pix;
  *                          to the PostScript origin (0,0) at the LL corner
  *                          of the page
  * \param[in]    wpt, hpt   rendered image size in pts
- * \param[in]    boxflag    1 to print out bounding box hint; 0 to skip
+ * \param[in]    boxflag    0 to print out bounding box hint and showpage;
+ *                          1 to skip both and use gsave and grestore
  * \return  PS string, or NULL on error
  *
  * <pre>
