@@ -2121,19 +2121,21 @@ l_uint8  *data;
  * <pre>
  * Notes:
  *      (1) This verifies that the pix depth is sufficient to support
- *          all the colors in the colormap.  If so, it chooses a
- *          colormap depth that matches the pix depth.
- *      (2) Note that the colormap ddepth must not be less than the
- *          pix depth; oOtherwise, it is possible for a pixel value,
- *          which is an index into the colormap, to be outside the
- *          colormap array.  For example, if the pix is 8 bpp and there
- *          are 12 colors, although a colormap depth of 4 will hold
- *          all the colors, a pixel value (index) greater than 15 will
- *          cause an invalid read.
+ *          all the colors that could be in the colormap.  If so, it
+ *          chooses a colormap depth that matches the pix depth.
+ *      (2) Note that the colormap depth must not be less than the
+ *          pix depth, as required by pixcmapIsValid().  Otherwise,
+ *          it is possible for a pixel value, which is an index into the
+ *          colormap, to be outside the colormap array.  For example,
+ *          if the pix is 8 bpp and there are 12 colors, although a
+ *          colormap depth of 4 will hold all the colors, reading a
+ *          pixel value (index) greater than 15 will cause an invalid read.
+ *          Such an invalid read will be prevented by proper accessors
+ *          like pixcmapGetColor().
  *      (3) Also, if the colormap depth required to support the colors
  *          exceeds the the pix depth, the pix will be unable to
- *          store some of the indexed colors.
- *          Therefore, the colormap depth must match the pix depth.
+ *          store some of the indexed colors.  So for this function,
+ *          the colormap depth must match the pix depth.
  * </pre>
  */
 PIXCMAP *
