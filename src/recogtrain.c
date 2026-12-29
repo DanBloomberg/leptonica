@@ -1159,7 +1159,7 @@ pixaRemoveOutliers1(PIXA      *pixas,
                     PIX      **ppixsave,
                     PIX      **ppixrem)
 {
-l_int32    i, j, debug, n, nu, area1, area2;
+l_int32    i, j, debug, n, nu, target, area1, area2;
 l_float32  x1, y1, x2, y2, minfract, score, rankscore, threshscore;
 NUMA      *nasum, *narem, *nasave, *nascore;
 PIX       *pix1, *pix2;
@@ -1174,7 +1174,6 @@ L_RECOG   *recog;
     minscore = L_MIN(minscore, 1.0);
     if (minscore <= 0.0)
         minscore = DefaultMinScore;
-    mintarget = L_MIN(mintarget, 3);
     if (mintarget <= 0)
         mintarget = DefaultMinTarget;
     if (minsize < 0)
@@ -1229,7 +1228,8 @@ L_RECOG   *recog;
              * cutoff the minimum of minscore and the rank score.  However,
              * no template is saved with an actual score less than
              * that at least one template is kept. */
-        minfract = (l_float32)mintarget / (l_float32)n;
+        target = L_MIN(mintarget, n);
+        minfract = (l_float32)target / (l_float32)n;
         numaGetRankValue(nascore, 1.0 - minfract, NULL, 0, &rankscore);
         threshscore = L_MAX(LowerScoreThreshold,
                             L_MIN(minscore, rankscore));
@@ -1363,7 +1363,7 @@ pixaRemoveOutliers2(PIXA      *pixas,
                     PIX      **ppixrem)
 {
 l_int32    i, j, k, n, nu, area1, area2, maxk, debug;
-l_float32  x1, y1, x2, y2, score, maxscore;
+l_float32  x1, y1, x2, y2, score, ownscore, maxscore;
 NUMA      *nan, *nascore, *nasave;
 PIX       *pix1, *pix2, *pix3;
 PIXA      *pixau, *pixarem, *pixad;
@@ -1420,11 +1420,13 @@ L_RECOG   *recog;
                  * at or above threshold.  Toss any classes with less
                  * than %minsize templates. */
             numaGetMax(nascore, &maxscore, &maxk);
-            if (maxk == i && maxscore >= minscore && nu >= minsize) {
+            numaGetFValue(nascore, i, &ownscore);
+            if (ownscore >= maxscore && ownscore >= minscore &&
+                nu >= minsize) {
                     /* save it */
                 pix3 = pixaGetPix(pixau, j, L_COPY);
                 pixaAddPix(pixad, pix3, L_INSERT);
-                if (nasave) numaAddNumber(nasave, maxscore);
+                if (nasave) numaAddNumber(nasave, ownscore);
             } else if (ppixrem) {  /* outlier */
                 pix3 = recogDisplayOutlier(recog, i, j, maxk, maxscore);
                 pixaAddPix(pixarem, pix3, L_INSERT);
