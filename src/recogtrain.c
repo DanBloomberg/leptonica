@@ -1159,11 +1159,11 @@ pixaRemoveOutliers1(PIXA      *pixas,
                     PIX      **ppixsave,
                     PIX      **ppixrem)
 {
-l_int32    i, j, debug, n, area1, area2;
+l_int32    i, j, debug, n, nu, area1, area2;
 l_float32  x1, y1, x2, y2, minfract, score, rankscore, threshscore;
 NUMA      *nasum, *narem, *nasave, *nascore;
 PIX       *pix1, *pix2;
-PIXA      *pixa, *pixarem, *pixad;
+PIXA      *pixa, *pixau, *pixarem, *pixad;
 PTA       *pta;
 L_RECOG   *recog;
 
@@ -1207,6 +1207,8 @@ L_RECOG   *recog;
         pta = ptaaGetPta(recog->ptaa, i, L_CLONE);  /* centroids */
         nasum = numaaGetNuma(recog->naasum, i, L_CLONE);  /* fg areas */
         n = pixaGetCount(pixa);
+        pixau = pixaaGetPixa(recog->pixaa_u, i, L_CLONE);
+        nu = pixaGetCount(pixau);
         nascore = numaCreate(n);
         for (j = 0; j < n; j++) {
             pix2 = pixaGetPix(pixa, j, L_CLONE);
@@ -1240,8 +1242,8 @@ L_RECOG   *recog;
              * Toss any classes with less than %minsize templates. */
         for (j = 0; j < n; j++) {
             numaGetFValue(nascore, j, &score);
-            pix1 = pixaaGetPix(recog->pixaa_u, i, j, L_COPY);
-            if (score >= threshscore && n >= minsize) {
+            pix1 = pixaGetPix(pixau, j, L_COPY);
+            if (score >= threshscore && nu >= minsize) {
                 pixaAddPix(pixad, pix1, L_INSERT);
                 if (nasave) numaAddNumber(nasave, score);
             } else if (debug) {
@@ -1253,6 +1255,7 @@ L_RECOG   *recog;
         }
 
         pixaDestroy(&pixa);
+        pixaDestroy(&pixau);
         ptaDestroy(&pta);
         numaDestroy(&nasum);
         numaDestroy(&nascore);
@@ -1359,11 +1362,11 @@ pixaRemoveOutliers2(PIXA      *pixas,
                     PIX      **ppixsave,
                     PIX      **ppixrem)
 {
-l_int32    i, j, k, n, area1, area2, maxk, debug;
+l_int32    i, j, k, n, nu, area1, area2, maxk, debug;
 l_float32  x1, y1, x2, y2, score, maxscore;
 NUMA      *nan, *nascore, *nasave;
 PIX       *pix1, *pix2, *pix3;
-PIXA      *pixarem, *pixad;
+PIXA      *pixau, *pixarem, *pixad;
 L_RECOG   *recog;
 
     if (ppixsave) *ppixsave = NULL;
@@ -1395,6 +1398,8 @@ L_RECOG   *recog;
             /* Get the scores for each sample in the class, when comparing
              * with averages from all the classes. */
         numaGetIValue(nan, i, &n);
+        pixau = pixaaGetPixa(recog->pixaa_u, i, L_CLONE);
+        nu = pixaGetCount(pixau);
         for (j = 0; j < n; j++) {
             pix1 = pixaaGetPix(recog->pixaa, i, j, L_CLONE);
             ptaaGetPt(recog->ptaa, i, j, &x1, &y1);  /* centroid */
@@ -1415,9 +1420,9 @@ L_RECOG   *recog;
                  * at or above threshold.  Toss any classes with less
                  * than %minsize templates. */
             numaGetMax(nascore, &maxscore, &maxk);
-            if (maxk == i && maxscore >= minscore && n >= minsize) {
+            if (maxk == i && maxscore >= minscore && nu >= minsize) {
                     /* save it */
-                pix3 = pixaaGetPix(recog->pixaa_u, i, j, L_COPY);
+                pix3 = pixaGetPix(pixau, j, L_COPY);
                 pixaAddPix(pixad, pix3, L_INSERT);
                 if (nasave) numaAddNumber(nasave, maxscore);
             } else if (ppixrem) {  /* outlier */
@@ -1427,6 +1432,7 @@ L_RECOG   *recog;
             numaDestroy(&nascore);
             pixDestroy(&pix1);
         }
+        pixaDestroy(&pixau);
     }
 
     if (ppixsave) {
