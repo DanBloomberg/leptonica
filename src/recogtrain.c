@@ -1484,10 +1484,10 @@ recogTrainFromBoot(L_RECOG   *recogboot,
                    l_int32    debug)
 {
 char      *text;
-l_int32    i, n, same, maxd, scaleh, linew;
+l_int32    i, n, same, maxd, ret;
 l_float32  score;
 PIX       *pix1, *pix2, *pixdb = NULL;
-PIXA      *pixa1, *pixa2, *pixa3, *pixad;
+PIXA      *pixa1, *pixad;
 
     if (!recogboot)
         return (PIXA *)ERROR_PTR("recogboot not defined", __func__, NULL);
@@ -1510,48 +1510,36 @@ PIXA      *pixa1, *pixa2, *pixa3, *pixad;
         }
     }
 
-        /* Scale the input images to match the BSR */
-    scaleh = recogboot->scaleh;
-    linew = recogboot->linew;
-    pixa2 = pixaCreate(n);
-    for (i = 0; i < n; i++) {
-        pix1 = pixaGetPix(pixa1, i, L_CLONE);
-        pix2 = pixScaleToSize(pix1, 0, scaleh);
-        pixaAddPix(pixa2, pix2, L_INSERT);
-        pixDestroy(&pix1);
-    }
-    pixaDestroy(&pixa1);
-
-        /* Optionally convert to width-normalized line */
-    if (linew > 0)
-        pixa3 = pixaSetStrokeWidth(pixa2, linew, 4, 8);
-    else
-        pixa3 = pixaCopy(pixa2, L_CLONE);
-    pixaDestroy(&pixa2);
-
-        /* Identify using recogboot */
-    n = pixaGetCount(pixa3);
+        /* Identify using recogboot.  recogIdentifyPix() performs the
+         * scaling and optional stroke-width normalization. */
     pixad = pixaCreate(n);
     for (i = 0; i < n; i++) {
-        pix1 = pixaGetPix(pixa3, i, L_COPY);
+        pix1 = pixaGetPix(pixa1, i, L_COPY);
         pixSetText(pix1, NULL);  /* remove any existing text or labelling */
         if (!debug) {
-            recogIdentifyPix(recogboot, pix1, NULL);
+            ret = recogIdentifyPix(recogboot, pix1, NULL);
         } else {
-            recogIdentifyPix(recogboot, pix1, &pixdb);
-            pixaAddPix(recogboot->pixadb_boot, pixdb, L_INSERT);
+            ret = recogIdentifyPix(recogboot, pix1, &pixdb);
+            if (!ret)
+                pixaAddPix(recogboot->pixadb_boot, pixdb, L_INSERT);
+        }
+        if (ret) {
+            pixDestroy(&pixdb);
+            pixDestroy(&pix1);
+            continue;
         }
         rchExtract(recogboot->rch, NULL, &score, &text, NULL, NULL, NULL, NULL);
         if (score >= minscore) {
             pix2 = pixaGetPix(pixas, i, L_COPY);
             pixSetText(pix2, text);
             pixaAddPix(pixad, pix2, L_INSERT);
-            pixaAddPix(recogboot->pixadb_boot, pixdb, L_COPY);
+            if (debug)
+                pixaAddPix(recogboot->pixadb_boot, pixdb, L_COPY);
         }
         LEPT_FREE(text);
         pixDestroy(&pix1);
     }
-    pixaDestroy(&pixa3);
+    pixaDestroy(&pixa1);
 
     return pixad;
 }
