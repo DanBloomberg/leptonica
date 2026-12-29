@@ -656,7 +656,8 @@ pixaAccumulateSamples(const PIXA  *pixa,
                       l_float32   *px,
                       l_float32   *py)
 {
-l_int32    i, n, maxw, maxh, xdiff, ydiff;
+l_int32    i, n, w, h, maxw, maxh, minx, miny, maxx, maxy;
+l_int32    xdiff, ydiff, xoff, yoff;
 l_int32   *centtab, *sumtab;
 l_float32  xc, yc, xave, yave;
 PIX       *pix1, *pix2, *pixsum;
@@ -696,29 +697,44 @@ PTA       *ptac;
         /* Find the average value of the centroids */
     xave = yave = 0;
     for (i = 0; i < n; i++) {
-        ptaGetPt(pta, i, &xc, &yc);
+        ptaGetPt(ptac, i, &xc, &yc);
         xave += xc;
         yave += yc;
     }
     xave = xave / (l_float32)n;
     yave = yave / (l_float32)n;
-    if (px) *px = xave;
-    if (py) *py = yave;
 
         /* Place all pix with their centroids located at the average
          * centroid value, and sum the results.  Make the accumulator
          * image slightly larger than the largest sample to insure
          * that all pixels are represented in the accumulator.  */
     pixaSizeRange(pixa, NULL, NULL, &maxw, &maxh);
-    pixsum = pixInitAccumulate(maxw + 5, maxh + 5, 0);
-    pix1 = pixCreate(maxw, maxh, 1);
+    minx = miny = 0;
+    maxx = maxw + 5;
+    maxy = maxh + 5;
+    for (i = 0; i < n; i++) {
+        pixaGetPixDimensions(pixa, i, &w, &h, NULL);
+        ptaGetPt(ptac, i, &xc, &yc);
+        xdiff = (l_int32)(xave - xc);
+        ydiff = (l_int32)(yave - yc);
+        minx = L_MIN(minx, xdiff);
+        miny = L_MIN(miny, ydiff);
+        maxx = L_MAX(maxx, xdiff + w);
+        maxy = L_MAX(maxy, ydiff + h);
+    }
+    xoff = -minx;
+    yoff = -miny;
+    if (px) *px = xave + xoff;
+    if (py) *py = yave + yoff;
+    pixsum = pixInitAccumulate(maxx - minx, maxy - miny, 0);
+    pix1 = pixCreate(maxx - minx, maxy - miny, 1);
     for (i = 0; i < n; i++) {
         pix2 = pixaGetPix(pixa, i, L_CLONE);
         ptaGetPt(ptac, i, &xc, &yc);
         xdiff = (l_int32)(xave - xc);
         ydiff = (l_int32)(yave - yc);
         pixClearAll(pix1);
-        pixRasterop(pix1, xdiff, ydiff, maxw, maxh, PIX_SRC,
+        pixRasterop(pix1, xdiff + xoff, ydiff + yoff, maxw, maxh, PIX_SRC,
                     pix2, 0, 0);
         pixAccumulate(pixsum, pix1, L_ARITH_ADD);
         pixDestroy(&pix2);
