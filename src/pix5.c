@@ -1891,7 +1891,7 @@ l_uint32  *data, *line;
     line = data + (h - 1) * wpl;
     found = FALSE;
     for (j = 0; found == FALSE && j < w; j++)
-        found = GET_DATA_BIT(data, j);
+        found = GET_DATA_BIT(line, j);
     if (!found) {
         *pcanclip = 1;
         return 0;
