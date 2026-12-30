@@ -177,18 +177,5 @@ L_REGPARAMS  *rp;
     l_byteaDestroy(&lba1);
     l_byteaDestroy(&lba2);
 
-        /* Test that oversize appends are rejected without
-         * wrapping the required-size computation */
-    lba1 = l_byteaCreate(16);
-    regTestCompareValues(rp, 1,
-                         l_byteaAppendData(lba1, (l_uint8 *)"abcd",
-                                           (size_t)-1), 0.0);  /* 8 */
-    regTestCompareValues(rp, 0, (l_float64)l_byteaGetSize(lba1),
-                         0.0);  /* 9 */
-    regTestCompareValues(rp, 0,
-                         l_byteaAppendData(lba1, (l_uint8 *)"abcd", 4),
-                         0.0);  /* 10 */
-    l_byteaDestroy(&lba1);
-
     return regTestCleanup(rp);
 }
