@@ -985,14 +985,19 @@ NUMAA   *naa, *naa1, *naad;
     boxaDestroy(&boxa3);
     for (i = 0; i < n; i++) {  /* Pass 3a: join selected copies of boxa */
         numaGetIValue(namap, i, &ival);
-        if (ival >= 0) {  /* join current to primary boxa[ival] */
+        if (ival >= 0) {
+                /* Follow the map chain to a primary that will be saved. */
+            while (ival >= 0) {
+                index = ival;
+                numaGetIValue(namap, index, &ival);
+            }
             boxa1 = boxaaGetBoxa(baa, i, L_COPY);
-            boxa2 = boxaaGetBoxa(baa, ival, L_CLONE);
+            boxa2 = boxaaGetBoxa(baa, index, L_CLONE);
             boxaJoin(boxa2, boxa1, 0, -1);
             boxaDestroy(&boxa2);
             boxaDestroy(&boxa1);
             na1 = numaaGetNuma(naa, i, L_COPY);
-            na2 = numaaGetNuma(naa, ival, L_CLONE);
+            na2 = numaaGetNuma(naa, index, L_CLONE);
             numaJoin(na2, na1, 0, -1);
             numaDestroy(&na1);
             numaDestroy(&na2);
