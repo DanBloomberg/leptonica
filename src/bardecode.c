@@ -609,7 +609,7 @@ l_int32     *index;
          * use the actual data plus the check character "C". */
     sum = 0;
     for (i = 0; i < nsymb - 2; i++)  /* skip the "C" and "K" */
-        sum += ((i % 20) + 1) * index[nsymb - 3 - i];
+        sum = (sum + ((i % 20) + 1) * index[nsymb - 3 - i]) % 47;
     if (data[nsymb - 2] != Code93Val[sum % 47])
         L_WARNING("Error for check C\n", __func__);
 
@@ -620,7 +620,7 @@ l_int32     *index;
 
     sum = 0;
     for (i = 0; i < nsymb - 1; i++)  /* skip the "K" */
-        sum += ((i % 15) + 1) * index[nsymb - 2 - i];
+        sum = (sum + ((i % 15) + 1) * index[nsymb - 2 - i]) % 47;
     if (data[nsymb - 1] != Code93Val[sum % 47])
         L_WARNING("Error for check K\n", __func__);
 

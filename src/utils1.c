@@ -973,7 +973,8 @@ l_ok
 findNextLargerPrime(l_int32    start,
                     l_uint32  *pprime)
 {
-l_int32  i, is_prime;
+l_uint32  i;
+l_int32   is_prime;
 
     if (!pprime)
         return ERROR_INT("&prime not defined", __func__, 1);
@@ -981,7 +982,7 @@ l_int32  i, is_prime;
     if (start <= 0)
         return ERROR_INT("start must be > 0", __func__, 1);
 
-    for (i = start + 1; ; i++) {
+    for (i = (l_uint32)start + 1; i > (l_uint32)start; i++) {
         lept_isPrime(i, &is_prime, NULL);
         if (is_prime) {
             *pprime = i;

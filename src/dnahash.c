@@ -75,10 +75,13 @@ L_DNAHASH  *dahash;
 
     if (nbuckets <= 0)
         return (L_DNAHASH *)ERROR_PTR("negative hash size", __func__, NULL);
+    if (nbuckets > 50000000)
+        return (L_DNAHASH *)ERROR_PTR("hash size too large", __func__, NULL);
     lept_isPrime(nbuckets, &is_prime, NULL);
     if (!is_prime) {
-        findNextLargerPrime(nbuckets, &newsize);
-        nbuckets = newsize;
+        if (findNextLargerPrime(nbuckets, &newsize))
+            return (L_DNAHASH *)ERROR_PTR("prime not found", __func__, NULL);
+        nbuckets = (l_int32)newsize;
     }
 
     dahash = (L_DNAHASH *)LEPT_CALLOC(1, sizeof(L_DNAHASH));

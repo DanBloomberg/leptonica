@@ -364,10 +364,14 @@ size_t  size, nalloc, reqsize;
         return ERROR_INT("newdata not defined", __func__, 1);
 
     size = l_byteaGetSize(ba);
+    if (newbytes > MaxArraySize || size > MaxArraySize - newbytes)
+        return ERROR_INT("append would exceed max array size", __func__, 1);
     reqsize = size + newbytes + 1;
     nalloc = ba->nalloc;
     if (nalloc < reqsize) {
-        if (l_byteaExtendArrayToSize(ba, 2 * reqsize))
+        size_t  newsize = (reqsize > MaxArraySize / 2) ?
+                          reqsize : 2 * reqsize;
+        if (l_byteaExtendArrayToSize(ba, newsize))
             return ERROR_INT("extension failed", __func__, 1);
     }
 
@@ -397,10 +401,14 @@ size_t  size, len, nalloc, reqsize;
 
     size = l_byteaGetSize(ba);
     len = strlen(str);
+    if (len > MaxArraySize || size > MaxArraySize - len)
+        return ERROR_INT("append would exceed max array size", __func__, 1);
     reqsize = size + len + 1;
     nalloc = ba->nalloc;
     if (nalloc < reqsize) {
-        if (l_byteaExtendArrayToSize(ba, 2 * reqsize))
+        size_t  newsize = (reqsize > MaxArraySize / 2) ?
+                          reqsize : 2 * reqsize;
+        if (l_byteaExtendArrayToSize(ba, newsize))
             return ERROR_INT("extension failed", __func__, 1);
     }
 
@@ -475,6 +483,8 @@ L_BYTEA  *ba2;
     if (!pba2)
         return ERROR_INT("&ba2 not defined", __func__, 1);
     if ((ba2 = *pba2) == NULL) return 0;
+    if (ba2 == ba1)
+        return ERROR_INT("ba1 and ba2 are the same", __func__, 1);
 
     data2 = l_byteaGetData(ba2, &nbytes2);
     l_byteaAppendData(ba1, data2, nbytes2);
