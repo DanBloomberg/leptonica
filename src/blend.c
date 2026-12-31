@@ -1252,8 +1252,11 @@ PIX       *pixd;
         return (PIX *)ERROR_PTR("pixs not defined", __func__, NULL);
     if (!pixb)
         return (PIX *)ERROR_PTR("pixb not defined", __func__, NULL);
-    if (pixGetDepth(pixs) == 1)
+    d = pixGetDepth(pixs);
+    if (d == 1)
         return (PIX *)ERROR_PTR("pixs is 1 bpp", __func__, NULL);
+    if (d != 8 && d != 32 && !pixGetColormap(pixs))
+        return (PIX *)ERROR_PTR("pixs not 8, 32 bpp, or cmap", __func__, NULL);
     pixGetDimensions(pixb, &wb, &hb, &db);
     if (db != 8)
         return (PIX *)ERROR_PTR("pixb not 8 bpp", __func__, NULL);

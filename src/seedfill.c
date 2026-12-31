@@ -205,7 +205,7 @@ static l_int32 pixQualifyLocalMinima(PIX *pixs, PIX *pixm, l_int32 maxval);
 #define   DEBUG_PRINT_ITERS    0
 #endif  /* ~NO_CONSOLE_IO */
 
-  /* Two-way (UL --> LR, LR --> UL) sweep iterations; typically need only 4 */
+  /* Maximum iterations for the simple grayscale seedfill methods */
 static const l_int32  MaxIters = 40;
 
 
@@ -279,7 +279,7 @@ PIX       *pixt;
     wplm = pixGetWpl(pixm);
 
 
-    for (i = 0; i < MaxIters; i++) {
+    for (i = 0; ; i++) {
         pixCopy(pixt, pixd);
         seedfillBinaryLow(datad, hd, wpld, datam, hm, wplm, connectivity);
         pixEqual(pixd, pixt, &boolval);

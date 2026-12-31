@@ -246,6 +246,10 @@ PIXCMAP     *cmap;
         L_INFO("not stripping 16 --> 8 in png reading\n", __func__);
     }
 
+        /* Convert a tRNS key to alpha before reducing 16-bit samples.
+         * This preserves exact key matching when stripping to 8 bits. */
+    png_set_tRNS_to_alpha(png_ptr);
+
         /* Read it */
     png_read_png(png_ptr, info_ptr, png_transforms, NULL);
 
@@ -1647,6 +1651,10 @@ PIXCMAP     *cmap;
         png_transforms = PNG_TRANSFORM_IDENTITY;
         L_INFO("not stripping 16 --> 8 in png reading\n", __func__);
     }
+
+        /* Convert a tRNS key to alpha before reducing 16-bit samples.
+         * This preserves exact key matching when stripping to 8 bits. */
+    png_set_tRNS_to_alpha(png_ptr);
 
         /* Read it */
     png_read_png(png_ptr, info_ptr, png_transforms, NULL);

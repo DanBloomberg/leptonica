@@ -902,7 +902,7 @@ boxaHandleOverlaps(BOXA    *boxas,
                    l_float32  max_ratio,
                    NUMA   **pnamap)
 {
-l_int32    i, j, n, w, h, area1, area2, val;
+l_int32    i, j, n, w, h, area1, area2, val, next;
 l_int32    overlap_area;
 l_float32  overlap_ratio, area_ratio;
 BOX       *box1, *box2, *box3;
@@ -966,12 +966,17 @@ NUMA      *namap;
 
     boxat = boxaCopy(boxas, L_COPY);
     if (op == L_COMBINE) {
-            /* Resize the larger of the pair to the bounding region */
+            /* Add each smaller box to its final accumulated primary */
         for (i = 0; i < n; i++) {
             numaGetIValue(namap, i, &val);
             if (val >= 0) {
-                box1 = boxaGetBox(boxas, i, L_CLONE);  /* smaller */
-                box2 = boxaGetBox(boxas, val, L_CLONE);  /* larger */
+                numaGetIValue(namap, val, &next);
+                while (next >= 0) {
+                    val = next;
+                    numaGetIValue(namap, val, &next);
+                }
+                box1 = boxaGetBox(boxat, i, L_CLONE);  /* smaller */
+                box2 = boxaGetBox(boxat, val, L_CLONE);  /* larger */
                 box3 = boxBoundingRegion(box1, box2);
                 boxaReplaceBox(boxat, val, box3);
                 boxDestroy(&box1);

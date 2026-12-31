@@ -3784,12 +3784,12 @@ l_float32  wratio, hratio;
         scol[j] = L_MIN((l_int32)(wratio * j + shiftx), ws - 1);
 
     prevlines = NULL;
-    prevxs = -1;
-    sval = 0;
     for (i = 0; i < hd; i++) {
         lines = datas + srow[i] * wpls;
         lined = datad + i * wpld;
         if (lines != prevlines) {  /* make dest from new source row */
+            prevxs = -1;
+            sval = 0;
             for (j = 0; j < wd; j++) {
                 xs = scol[j];
                 if (xs != prevxs) {  /* get dest pix from source col */
