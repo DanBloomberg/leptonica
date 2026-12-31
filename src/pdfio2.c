@@ -222,6 +222,8 @@ L_PDF_DATA   *lpd = NULL;
     if (!pnbytes)
         return ERROR_INT("&nbytes not defined", __func__, 1);
     *pnbytes = 0;
+    if (plpd && position == L_FIRST_IMAGE)
+        *plpd = NULL;
     if (!pix)
         return ERROR_INT("pix not defined", __func__, 1);
     if (type != L_JPEG_ENCODE && type != L_G4_ENCODE &&
@@ -230,11 +232,6 @@ L_PDF_DATA   *lpd = NULL;
     }
     if (quality < 0 || quality > 100)
         return ERROR_INT("invalid quality", __func__, 1);
-
-    if (plpd) {  /* part of multi-page invocation */
-        if (position == L_FIRST_IMAGE)
-            *plpd = NULL;
-    }
 
         /* Generate the compressed image data.  It must NOT
          * be ascii85 encoded. */
@@ -265,6 +262,10 @@ L_PDF_DATA   *lpd = NULL;
         *plpd = lpd;
     } else {  /* not the first of multiple images */
         lpd = *plpd;
+        if (!lpd) {
+            l_CIDataDestroy(&cid);
+            return ERROR_INT("lpd not defined", __func__, 1);
+        }
     }
 
         /* Add the data to the lpd */

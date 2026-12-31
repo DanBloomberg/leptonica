@@ -1846,7 +1846,7 @@ l_float32    scale;
 BOX         *box, *boxc, *box2;
 PIX         *pix, *pixt1, *pixt2, *pixt3, *pixt4, *pixt5, *pixt6;
 PIXCMAP     *cmap;
-L_PDF_DATA  *lpd;
+L_PDF_DATA  *lpd = NULL;
 
     if (!pdata)
         return ERROR_INT("&data not defined", __func__, 1);
@@ -1914,9 +1914,15 @@ L_PDF_DATA  *lpd;
             pixt4 = pixScaleToGray(pixt3, scale);
         else
             pixt4 = pixScale(pixt3, scale, scale);
-        pixConvertToPdfData(pixt4, L_JPEG_ENCODE, quality, pdata, pnbytes,
-                            0, 0, (l_int32)(scale * res), title,
-                            &lpd, L_FIRST_IMAGE);
+        if (pixConvertToPdfData(pixt4, L_JPEG_ENCODE, quality, pdata, pnbytes,
+                                0, 0, (l_int32)(scale * res), title,
+                                &lpd, L_FIRST_IMAGE)) {
+            pixDestroy(&pixt1);
+            pixDestroy(&pixt2);
+            pixDestroy(&pixt3);
+            pixDestroy(&pixt4);
+            return ERROR_INT("first image pdf conversion failed", __func__, 1);
+        }
 
         if (pixGetDepth(pixt1) == 1) {
             pixt5 = pixClone(pixt1);
@@ -1939,8 +1945,11 @@ L_PDF_DATA  *lpd;
                height in pixels, which is required for determining
                the LL corner of the image relative to the LL corner
                of the page. */
-        pixConvertToPdfData(pixt1, type, quality, pdata, pnbytes, 0, 0,
-                            res, title, &lpd, L_FIRST_IMAGE);
+        if (pixConvertToPdfData(pixt1, type, quality, pdata, pnbytes, 0, 0,
+                                res, title, &lpd, L_FIRST_IMAGE)) {
+            pixDestroy(&pixt1);
+            return ERROR_INT("first image pdf conversion failed", __func__, 1);
+        }
         for (i = 0; i < nbox; i++) {
             box = boxaGetBox(boxa, i, L_CLONE);
             pixt2 = pixClipRectangle(pixs, box, &boxc);
