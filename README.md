@@ -87,6 +87,10 @@ www.leptonica.org
   * Adam Korczynski: Adam is an expert in testing libraries for safety.  He has built most of the open source fuzzers for Leptonica in the oss-fuzz project, with significant code coverage.
   * Tom Powers: Tom supported the port of Leptonica to Windows for many years.  He made many contributions to code quality and documentation.
 
+## Contributing to Leptonica ##
+  * The rules for pull requests are in [AGENTS.md](AGENTS.md). That file is read by AI coding agents, and it also tells human contributors what the maintainer asks for.
+  * The coding style is described in [style-guide.txt](style-guide.txt).
+
 ## Installing Leptonica (vcpkg)
   * You can build and install Leptonica using [vcpkg](https://github.com/Microsoft/vcpkg/) dependency manager:
 
