@@ -296,16 +296,18 @@ Building leptonica
             mkdir build
             cd build
 
-       The default build (shared libraries, no debug, only the library)
-       is made with
+       In a fresh standalone build with no BUILD_SHARED_LIBS setting,
+       CMake builds the static library by default:
             cmake ..
        For other options, you can use these flags on the cmake line:
-       * To make a static library:
+       * To explicitly make a static library:
             cmake .. -DBUILD_SHARED_LIBS=OFF
             make
-       * To make a dynamic library (default) and STATIC (or builtin) dependencies:
-            cmake .. -DSW_BUILD_SHARED_LIBS=0
+       * To make a shared library:
+            cmake .. -DBUILD_SHARED_LIBS=ON
             make
+       The library type does not determine whether dependencies are static
+       or shared; that depends on the libraries selected by CMake.
        * To build with debug:
             cmake .. -DCMAKE_BUILD_TYPE=Debug
             make
