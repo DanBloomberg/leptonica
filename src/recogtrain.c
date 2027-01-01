@@ -239,9 +239,9 @@ PIX     *pix;
         return 1;
     }
 
-    recogAddSample(recog, pix, debug);
+    ret = recogAddSample(recog, pix, debug);
     pixDestroy(&pix);
-    return 0;
+    return ret;
 }
 
 
@@ -656,7 +656,8 @@ pixaAccumulateSamples(const PIXA  *pixa,
                       l_float32   *px,
                       l_float32   *py)
 {
-l_int32    i, n, maxw, maxh, xdiff, ydiff;
+l_int32    i, n, w, h, maxw, maxh, minx, miny, maxx, maxy;
+l_int32    xdiff, ydiff, xoff, yoff;
 l_int32   *centtab, *sumtab;
 l_float32  xc, yc, xave, yave;
 PIX       *pix1, *pix2, *pixsum;
@@ -696,29 +697,44 @@ PTA       *ptac;
         /* Find the average value of the centroids */
     xave = yave = 0;
     for (i = 0; i < n; i++) {
-        ptaGetPt(pta, i, &xc, &yc);
+        ptaGetPt(ptac, i, &xc, &yc);
         xave += xc;
         yave += yc;
     }
     xave = xave / (l_float32)n;
     yave = yave / (l_float32)n;
-    if (px) *px = xave;
-    if (py) *py = yave;
 
         /* Place all pix with their centroids located at the average
          * centroid value, and sum the results.  Make the accumulator
          * image slightly larger than the largest sample to insure
          * that all pixels are represented in the accumulator.  */
     pixaSizeRange(pixa, NULL, NULL, &maxw, &maxh);
-    pixsum = pixInitAccumulate(maxw + 5, maxh + 5, 0);
-    pix1 = pixCreate(maxw, maxh, 1);
+    minx = miny = 0;
+    maxx = maxw + 5;
+    maxy = maxh + 5;
+    for (i = 0; i < n; i++) {
+        pixaGetPixDimensions(pixa, i, &w, &h, NULL);
+        ptaGetPt(ptac, i, &xc, &yc);
+        xdiff = (l_int32)(xave - xc);
+        ydiff = (l_int32)(yave - yc);
+        minx = L_MIN(minx, xdiff);
+        miny = L_MIN(miny, ydiff);
+        maxx = L_MAX(maxx, xdiff + w);
+        maxy = L_MAX(maxy, ydiff + h);
+    }
+    xoff = -minx;
+    yoff = -miny;
+    if (px) *px = xave + xoff;
+    if (py) *py = yave + yoff;
+    pixsum = pixInitAccumulate(maxx - minx, maxy - miny, 0);
+    pix1 = pixCreate(maxx - minx, maxy - miny, 1);
     for (i = 0; i < n; i++) {
         pix2 = pixaGetPix(pixa, i, L_CLONE);
         ptaGetPt(ptac, i, &xc, &yc);
         xdiff = (l_int32)(xave - xc);
         ydiff = (l_int32)(yave - yc);
         pixClearAll(pix1);
-        pixRasterop(pix1, xdiff, ydiff, maxw, maxh, PIX_SRC,
+        pixRasterop(pix1, xdiff + xoff, ydiff + yoff, maxw, maxh, PIX_SRC,
                     pix2, 0, 0);
         pixAccumulate(pixsum, pix1, L_ARITH_ADD);
         pixDestroy(&pix2);
@@ -758,8 +774,7 @@ PTA       *ptac;
  *          (b) Generate the (possibly) modified bitmaps.
  *          (c) Compute centroid and fg area data for both unscaled and
  *              modified bitmaps.
- *          (d) Truncate the pixaa, ptaa and numaa arrays down from
- *              256 to the actual size.
+ *          (d) Truncate the pixaa, ptaa and numaa arrays to the actual size.
  *      (6) Putting these operations here makes it simple to recompute
  *          the recog with different modifications on the bitmaps.
  *      (7) Call recogShowContent() to display the templates, both
@@ -795,7 +810,7 @@ L_RECOG   *recog;
     }
 
         /* Generate the storage for the possibly-scaled training bitmaps */
-    size = recog->maxarraysize;
+    size = recog->setsize;
     paa = pixaaCreate(size);
     pixa = pixaCreate(1);
     pixaaInitFull(paa, pixa);
@@ -851,6 +866,10 @@ L_RECOG   *recog;
             } else {
                 L_ERROR("failed: modified template for class %d, sample %d\n",
                         __func__, i, j);
+                pixDestroy(&pix);
+                pixaDestroy(&pixa);
+                recogDestroy(precog);
+                return 1;
             }
             pixDestroy(&pix);
         }
@@ -1140,11 +1159,11 @@ pixaRemoveOutliers1(PIXA      *pixas,
                     PIX      **ppixsave,
                     PIX      **ppixrem)
 {
-l_int32    i, j, debug, n, area1, area2;
+l_int32    i, j, debug, n, nu, target, area1, area2;
 l_float32  x1, y1, x2, y2, minfract, score, rankscore, threshscore;
 NUMA      *nasum, *narem, *nasave, *nascore;
 PIX       *pix1, *pix2;
-PIXA      *pixa, *pixarem, *pixad;
+PIXA      *pixa, *pixau, *pixarem, *pixad;
 PTA       *pta;
 L_RECOG   *recog;
 
@@ -1155,7 +1174,6 @@ L_RECOG   *recog;
     minscore = L_MIN(minscore, 1.0);
     if (minscore <= 0.0)
         minscore = DefaultMinScore;
-    mintarget = L_MIN(mintarget, 3);
     if (mintarget <= 0)
         mintarget = DefaultMinTarget;
     if (minsize < 0)
@@ -1188,6 +1206,8 @@ L_RECOG   *recog;
         pta = ptaaGetPta(recog->ptaa, i, L_CLONE);  /* centroids */
         nasum = numaaGetNuma(recog->naasum, i, L_CLONE);  /* fg areas */
         n = pixaGetCount(pixa);
+        pixau = pixaaGetPixa(recog->pixaa_u, i, L_CLONE);
+        nu = pixaGetCount(pixau);
         nascore = numaCreate(n);
         for (j = 0; j < n; j++) {
             pix2 = pixaGetPix(pixa, j, L_CLONE);
@@ -1208,7 +1228,8 @@ L_RECOG   *recog;
              * cutoff the minimum of minscore and the rank score.  However,
              * no template is saved with an actual score less than
              * that at least one template is kept. */
-        minfract = (l_float32)mintarget / (l_float32)n;
+        target = L_MIN(mintarget, n);
+        minfract = (l_float32)target / (l_float32)n;
         numaGetRankValue(nascore, 1.0 - minfract, NULL, 0, &rankscore);
         threshscore = L_MAX(LowerScoreThreshold,
                             L_MIN(minscore, rankscore));
@@ -1221,8 +1242,8 @@ L_RECOG   *recog;
              * Toss any classes with less than %minsize templates. */
         for (j = 0; j < n; j++) {
             numaGetFValue(nascore, j, &score);
-            pix1 = pixaaGetPix(recog->pixaa_u, i, j, L_COPY);
-            if (score >= threshscore && n >= minsize) {
+            pix1 = pixaGetPix(pixau, j, L_COPY);
+            if (score >= threshscore && nu >= minsize) {
                 pixaAddPix(pixad, pix1, L_INSERT);
                 if (nasave) numaAddNumber(nasave, score);
             } else if (debug) {
@@ -1234,6 +1255,7 @@ L_RECOG   *recog;
         }
 
         pixaDestroy(&pixa);
+        pixaDestroy(&pixau);
         ptaDestroy(&pta);
         numaDestroy(&nasum);
         numaDestroy(&nascore);
@@ -1340,11 +1362,11 @@ pixaRemoveOutliers2(PIXA      *pixas,
                     PIX      **ppixsave,
                     PIX      **ppixrem)
 {
-l_int32    i, j, k, n, area1, area2, maxk, debug;
-l_float32  x1, y1, x2, y2, score, maxscore;
+l_int32    i, j, k, n, nu, area1, area2, maxk, debug;
+l_float32  x1, y1, x2, y2, score, ownscore, maxscore;
 NUMA      *nan, *nascore, *nasave;
 PIX       *pix1, *pix2, *pix3;
-PIXA      *pixarem, *pixad;
+PIXA      *pixau, *pixarem, *pixad;
 L_RECOG   *recog;
 
     if (ppixsave) *ppixsave = NULL;
@@ -1376,6 +1398,8 @@ L_RECOG   *recog;
             /* Get the scores for each sample in the class, when comparing
              * with averages from all the classes. */
         numaGetIValue(nan, i, &n);
+        pixau = pixaaGetPixa(recog->pixaa_u, i, L_CLONE);
+        nu = pixaGetCount(pixau);
         for (j = 0; j < n; j++) {
             pix1 = pixaaGetPix(recog->pixaa, i, j, L_CLONE);
             ptaaGetPt(recog->ptaa, i, j, &x1, &y1);  /* centroid */
@@ -1396,11 +1420,13 @@ L_RECOG   *recog;
                  * at or above threshold.  Toss any classes with less
                  * than %minsize templates. */
             numaGetMax(nascore, &maxscore, &maxk);
-            if (maxk == i && maxscore >= minscore && n >= minsize) {
+            numaGetFValue(nascore, i, &ownscore);
+            if (ownscore >= maxscore && ownscore >= minscore &&
+                nu >= minsize) {
                     /* save it */
-                pix3 = pixaaGetPix(recog->pixaa_u, i, j, L_COPY);
+                pix3 = pixaGetPix(pixau, j, L_COPY);
                 pixaAddPix(pixad, pix3, L_INSERT);
-                if (nasave) numaAddNumber(nasave, maxscore);
+                if (nasave) numaAddNumber(nasave, ownscore);
             } else if (ppixrem) {  /* outlier */
                 pix3 = recogDisplayOutlier(recog, i, j, maxk, maxscore);
                 pixaAddPix(pixarem, pix3, L_INSERT);
@@ -1408,6 +1434,7 @@ L_RECOG   *recog;
             numaDestroy(&nascore);
             pixDestroy(&pix1);
         }
+        pixaDestroy(&pixau);
     }
 
     if (ppixsave) {
@@ -1465,10 +1492,10 @@ recogTrainFromBoot(L_RECOG   *recogboot,
                    l_int32    debug)
 {
 char      *text;
-l_int32    i, n, same, maxd, scaleh, linew;
+l_int32    i, n, same, maxd, ret;
 l_float32  score;
 PIX       *pix1, *pix2, *pixdb = NULL;
-PIXA      *pixa1, *pixa2, *pixa3, *pixad;
+PIXA      *pixa1, *pixad;
 
     if (!recogboot)
         return (PIXA *)ERROR_PTR("recogboot not defined", __func__, NULL);
@@ -1491,48 +1518,36 @@ PIXA      *pixa1, *pixa2, *pixa3, *pixad;
         }
     }
 
-        /* Scale the input images to match the BSR */
-    scaleh = recogboot->scaleh;
-    linew = recogboot->linew;
-    pixa2 = pixaCreate(n);
-    for (i = 0; i < n; i++) {
-        pix1 = pixaGetPix(pixa1, i, L_CLONE);
-        pix2 = pixScaleToSize(pix1, 0, scaleh);
-        pixaAddPix(pixa2, pix2, L_INSERT);
-        pixDestroy(&pix1);
-    }
-    pixaDestroy(&pixa1);
-
-        /* Optionally convert to width-normalized line */
-    if (linew > 0)
-        pixa3 = pixaSetStrokeWidth(pixa2, linew, 4, 8);
-    else
-        pixa3 = pixaCopy(pixa2, L_CLONE);
-    pixaDestroy(&pixa2);
-
-        /* Identify using recogboot */
-    n = pixaGetCount(pixa3);
+        /* Identify using recogboot.  recogIdentifyPix() performs the
+         * scaling and optional stroke-width normalization. */
     pixad = pixaCreate(n);
     for (i = 0; i < n; i++) {
-        pix1 = pixaGetPix(pixa3, i, L_COPY);
+        pix1 = pixaGetPix(pixa1, i, L_COPY);
         pixSetText(pix1, NULL);  /* remove any existing text or labelling */
         if (!debug) {
-            recogIdentifyPix(recogboot, pix1, NULL);
+            ret = recogIdentifyPix(recogboot, pix1, NULL);
         } else {
-            recogIdentifyPix(recogboot, pix1, &pixdb);
-            pixaAddPix(recogboot->pixadb_boot, pixdb, L_INSERT);
+            ret = recogIdentifyPix(recogboot, pix1, &pixdb);
+            if (!ret)
+                pixaAddPix(recogboot->pixadb_boot, pixdb, L_INSERT);
+        }
+        if (ret) {
+            pixDestroy(&pixdb);
+            pixDestroy(&pix1);
+            continue;
         }
         rchExtract(recogboot->rch, NULL, &score, &text, NULL, NULL, NULL, NULL);
         if (score >= minscore) {
             pix2 = pixaGetPix(pixas, i, L_COPY);
             pixSetText(pix2, text);
             pixaAddPix(pixad, pix2, L_INSERT);
-            pixaAddPix(recogboot->pixadb_boot, pixdb, L_COPY);
+            if (debug)
+                pixaAddPix(recogboot->pixadb_boot, pixdb, L_COPY);
         }
         LEPT_FREE(text);
         pixDestroy(&pix1);
     }
-    pixaDestroy(&pixa3);
+    pixaDestroy(&pixa1);
 
     return pixad;
 }

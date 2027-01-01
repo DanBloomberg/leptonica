@@ -847,7 +847,7 @@ L_RECOG *
 recogReadStream(FILE  *fp)
 {
 l_int32   version, setsize, threshold, scalew, scaleh, linew;
-l_int32   maxyshift, nc;
+l_int32   maxyshift, nc, nd, ns;
 L_DNA    *dna_tochar;
 PIXAA    *paa;
 L_RECOG  *recog;
@@ -892,6 +892,14 @@ SARRAY   *sa_text;
         return (L_RECOG *)ERROR_PTR("sa_text not read", __func__, NULL);
     }
     recog->sa_text = sa_text;
+    nd = l_dnaGetCount(dna_tochar);
+    ns = sarrayGetCount(sa_text);
+    if (nd != setsize || ns != setsize) {
+        recogDestroy(&recog);
+        L_ERROR("(setsize = %d) != (dna count = %d) or "
+                "(sarray count = %d)\n", __func__, setsize, nd, ns);
+        return NULL;
+    }
 
     if (fscanf(fp, "\nPixaa of all samples in the training set:\n") == -1) {
         recogDestroy(&recog);
@@ -1183,14 +1191,14 @@ L_RECOG  *recog;
         for (j = 0; j < ns; j++) {
             pix = pixaGetPix(pixa, j, L_CLONE);
             if (debug) lept_stderr("pix[%d,%d]: text = %s\n", i, j, text);
+            recog->num_samples++;
             pixaaAddPix(recog->pixaa_u, i, pix, NULL, L_INSERT);
         }
         pixaDestroy(&pixa);
     }
 
-    recogTrainingFinished(&recog, 0, -1, -1.0);  /* For second parameter,
-                                             see comment in recogRead() */
-    if (!recog)
+    if (recogTrainingFinished(precog, 0, -1, -1.0))  /* For second parameter,
+                                                   see comment in recogRead() */
         return ERROR_INT("bad templates; recog destroyed", __func__, 1);
     return 0;
 }
