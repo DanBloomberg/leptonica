@@ -386,6 +386,11 @@ l_float32  *oldxarray, *oldyarray, *newxarray, *newyarray;
     oldalloc = pta->nalloc;
     oldxarray = (l_float32 *)LEPT_CALLOC(oldalloc, sizeof(l_float32));
     oldyarray = (l_float32 *)LEPT_CALLOC(oldalloc, sizeof(l_float32));
+    if (!oldxarray || !oldyarray) {
+        LEPT_FREE(oldxarray);
+        LEPT_FREE(oldyarray);
+        return ERROR_INT("calloc fail", __func__, 1);
+    }
     for (i = 0; i < oldalloc; i++) {
         oldxarray[i] = pta->x[i];
         oldyarray[i] = pta->y[i];
@@ -401,6 +406,8 @@ l_float32  *oldxarray, *oldyarray, *newxarray, *newyarray;
         LEPT_FREE(newyarray);
         return ERROR_INT("realloc fail", __func__, 1);
     }
+    LEPT_FREE(pta->x);
+    LEPT_FREE(pta->y);
     pta->x = newxarray;
     pta->y = newyarray;
     pta->nalloc = newalloc; 
