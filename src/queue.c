@@ -69,9 +69,9 @@
 #include <string.h>
 #include "allheaders.h"
 
-static const l_uint32  MaxArraySize = 100000000;        /* 100 million */
+static const l_uint32  MaxPtrArraySize = 100000000;     /* 100 million */
 static const l_int32  MinBufferSize = 20;               /* n'importe quoi */
-static const l_int32  InitialBufferArraySize = 1024;    /* n'importe quoi */
+static const l_int32  InitialPtrArraySize = 1024;       /* n'importe quoi */
 
     /* Static function */
 static l_int32 lqueueExtendArray(L_QUEUE *lq);
@@ -96,7 +96,7 @@ lqueueCreate(l_int32  nalloc)
 L_QUEUE  *lq;
 
     if (nalloc < MinBufferSize)
-        nalloc = InitialBufferArraySize;
+        nalloc = InitialPtrArraySize;
 
     lq = (L_QUEUE *)LEPT_CALLOC(1, sizeof(L_QUEUE));
     if ((lq->array = (void **)LEPT_CALLOC(nalloc, sizeof(void *))) == NULL) {
@@ -216,21 +216,41 @@ lqueueAdd(L_QUEUE  *lq,
  *
  * \param[in]    lq    lqueue
  * \return  0 if OK, 1 on error
+ *
+ * <pre>
+ * Notes:
+ *      (1) Doubles the array size, or raises to the max allowed size.
+ *      (2) The max number of floats is 100M.
+ * </pre>
  */
 static l_int32
 lqueueExtendArray(L_QUEUE  *lq)
 {
+l_int32  newalloc;
+size_t   oldsize, newsize;
+void   **newarray;
+
     if (!lq)
         return ERROR_INT("lq not defined", __func__, 1);
-    if (lq->nalloc >= (l_int32)MaxArraySize / 2)  /* belt & suspenders */
-        return ERROR_INT("array at max size; can't extend", __func__, 1);
+    if (lq->nalloc >= (l_int32)MaxPtrArraySize)
+        return ERROR_INT("lq at max size; can't extend", __func__, 1);
+    oldsize = lq->nalloc * sizeof(void *);
+    if (lq->nalloc >= (l_int32)MaxPtrArraySize / 2) {
+        newsize = MaxPtrArraySize * sizeof(void *);
+        newalloc = (l_int32)MaxPtrArraySize;
+    } else {
+        newsize = 2 * oldsize;
+        newalloc = 2 * lq->nalloc;
+    }
 
-    if ((lq->array = (void **)reallocNew((void **)&lq->array,
-                                sizeof(void *) * lq->nalloc,
-                                2 * sizeof(void *) * lq->nalloc)) == NULL)
+    if ((newarray = (void **)reallocNew((void **)&lq->array,
+                                          oldsize, newsize)) == NULL) {
         return ERROR_INT("new ptr array not returned", __func__, 1);
+    } else {
+        lq->array = newarray;
+        lq->nalloc = newalloc;
+    }
 
-    lq->nalloc = 2 * lq->nalloc;
     return 0;
 }
 

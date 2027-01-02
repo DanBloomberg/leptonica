@@ -358,33 +358,52 @@ l_int32  n;
  *
  * <pre>
  * Notes:
- *      (1) Doubles the size of the array.
+ *      (1) Doubles the array size, or raises to the max allowed size.
  *      (2) The max number of points is 100M.
  * </pre>
  */
 static l_int32
 ptaExtendArrays(PTA  *pta)
 {
-size_t  oldsize, newsize;
+l_int32     i, oldalloc, newalloc;
+size_t      oldsize, newsize;
+l_float32  *oldxarray, *oldyarray, *newxarray, *newyarray;
+
 
     if (!pta)
         return ERROR_INT("pta not defined", __func__, 1);
-    if (pta->nalloc >= (l_int32)MaxArraySize)  /* belt & suspenders */
+    if (pta->nalloc >= (l_int32)MaxArraySize)
         return ERROR_INT("pta at maximum size; can't extend", __func__, 1);
-    oldsize = 4 * pta->nalloc;
-    if (pta->nalloc > MaxArraySize / 2) {
-        newsize = 4 * MaxArraySize;
-        pta->nalloc = MaxArraySize;
+    oldsize = pta->nalloc * sizeof(l_float32);
+    if (pta->nalloc >= (l_int32)MaxArraySize / 2) {
+        newsize = MaxArraySize * sizeof(l_float32);
+        newalloc = (l_int32)MaxArraySize;
     } else {
         newsize = 2 * oldsize;
-        pta->nalloc *= 2;
+        newalloc = 2 * pta->nalloc;
     }
-    if ((pta->x = (l_float32 *)reallocNew((void **)&pta->x,
-                                          oldsize, newsize)) == NULL)
-        return ERROR_INT("new x array not returned", __func__, 1);
-    if ((pta->y = (l_float32 *)reallocNew((void **)&pta->y,
-                                          oldsize, newsize)) == NULL)
-        return ERROR_INT("new y array not returned", __func__, 1);
+
+    oldalloc = pta->nalloc;
+    oldxarray = (l_float32 *)LEPT_CALLOC(oldalloc, sizeof(l_float32));
+    oldyarray = (l_float32 *)LEPT_CALLOC(oldalloc, sizeof(l_float32));
+    for (i = 0; i < oldalloc; i++) {
+        oldxarray[i] = pta->x[i];
+        oldyarray[i] = pta->y[i];
+    }
+
+        /* Successful realloc destroys the input arrays */
+    newxarray = (l_float32 *)reallocNew((void **)&oldxarray, oldsize, newsize);
+    newyarray = (l_float32 *)reallocNew((void **)&oldyarray, oldsize, newsize);
+    if (!newxarray || !newyarray) {
+        LEPT_FREE(oldxarray);
+        LEPT_FREE(oldyarray);
+        LEPT_FREE(newxarray);
+        LEPT_FREE(newyarray);
+        return ERROR_INT("realloc fail", __func__, 1);
+    }
+    pta->x = newxarray;
+    pta->y = newyarray;
+    pta->nalloc = newalloc; 
 
     return 0;
 }
@@ -1021,7 +1040,7 @@ PTA     *ptac;
  *
  * <pre>
  * Notes:
- *      (1) This doubles the pta ptr array size.
+ *      (1) Doubles the pta ptr array size, or raises to the max allowed size.
  *      (2) The max number of pta ptrs is 10M.
  * </pre>
  *
@@ -1029,20 +1048,31 @@ PTA     *ptac;
 static l_int32
 ptaaExtendArray(PTAA  *ptaa)
 {
-size_t  oldsize, newsize;
+l_int32  newalloc;
+size_t   oldsize, newsize;
+PTA    **newarray;
 
     if (!ptaa)
         return ERROR_INT("ptaa not defined", __func__, 1);
+    if (ptaa->nalloc >= (l_int32)MaxPtrArraySize)
+        return ERROR_INT("ptaa at maximum size; can't extend", __func__, 1);
     oldsize = ptaa->nalloc * sizeof(PTA *);
-    newsize = 2 * oldsize;
-    if (newsize > 8 * MaxPtrArraySize)
-        return ERROR_INT("newsize > 80 MB; too large", __func__, 1);
+    if (ptaa->nalloc >= (l_int32)MaxPtrArraySize / 2) {
+        newsize = (l_int32)MaxPtrArraySize * sizeof(PTA *);
+        newalloc = (l_int32)MaxPtrArraySize;
+    } else {
+        newsize = 2 * oldsize;
+        newalloc = 2 * ptaa->nalloc;
+    }
 
-    if ((ptaa->pta = (PTA **)reallocNew((void **)&ptaa->pta,
-                                        oldsize, newsize)) == NULL)
+    if ((newarray = (PTA **)reallocNew((void **)&ptaa->pta,
+                                        oldsize, newsize)) == NULL) {
         return ERROR_INT("new ptr array not returned", __func__, 1);
+    } else {
+        ptaa->pta = newarray;
+        ptaa->nalloc = newalloc;
+    }
 
-    ptaa->nalloc *= 2;
     return 0;
 }
 

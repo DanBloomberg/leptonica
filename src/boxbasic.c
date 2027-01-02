@@ -609,7 +609,8 @@ BOX     *boxc;
  *
  * <pre>
  * Notes:
- *      (1) Reallocs with doubled size of ptr array.
+ *      (1) If possible, doubles the size of the boxa ptr array.
+ *      (2) The max number of boxes in the array is 5 million.
  * </pre>
  */
 l_ok
@@ -617,6 +618,8 @@ boxaExtendArray(BOXA  *boxa)
 {
     if (!boxa)
         return ERROR_INT("boxa not defined", __func__, 1);
+    if (boxa->nalloc >= (l_int32)MaxBoxaPtrArraySize / 2)
+        return ERROR_INT("boxa near max ptrs; can't extend", __func__, 1);
 
     return boxaExtendArrayToSize(boxa, 2 * boxa->nalloc);
 }
@@ -640,12 +643,13 @@ boxaExtendArrayToSize(BOXA   *boxa,
                       size_t  size)
 {
 size_t  oldsize, newsize;
+BOX   **newarray;
 
     if (!boxa)
         return ERROR_INT("boxa not defined", __func__, 1);
-    if (boxa->nalloc >= (l_int32)MaxBoxaPtrArraySize)  /* belt & suspenders */
+    if (boxa->nalloc >= (l_int32)MaxBoxaPtrArraySize)
         return ERROR_INT("boxa is at max size; can't extend", __func__, 1);
-    if (size > MaxBoxaPtrArraySize)
+    if (size > (l_int32)MaxBoxaPtrArraySize)
         return ERROR_INT("size > 10M box ptrs; too large", __func__, 1);
     if (size <= boxa->nalloc) {
         L_INFO("size too small; no extension\n", __func__);
@@ -654,10 +658,14 @@ size_t  oldsize, newsize;
 
     oldsize = boxa->nalloc * sizeof(BOX *);
     newsize = size * sizeof(BOX *);
-    if ((boxa->box = (BOX **)reallocNew((void **)&boxa->box,
-                                        oldsize, newsize)) == NULL)
+    if ((newarray = (BOX **)reallocNew((void **)&boxa->box,
+                                       oldsize, newsize)) == NULL) {
         return ERROR_INT("new ptr array not returned", __func__, 1);
-    boxa->nalloc = size;
+    } else {
+        boxa->box = newarray;
+        boxa->nalloc = size;
+    }
+
     return 0;
 }
 
@@ -1298,7 +1306,7 @@ BOXA    *bac;
  *
  * <pre>
  * Notes:
- *      (1) Doubles the size of the boxa ptr array.
+ *      (1) If possible, doubles the size of the boxa ptr array.
  *      (2) The max number of boxa ptrs is 1 million.
  * </pre>
  */
@@ -1307,6 +1315,8 @@ boxaaExtendArray(BOXAA  *baa)
 {
     if (!baa)
         return ERROR_INT("baa not defined", __func__, 1);
+    if (baa->nalloc >= (l_int32)MaxBoxaaPtrArraySize / 2)
+        return ERROR_INT("baa near max ptrs; can't extend", __func__, 1);
 
     return boxaaExtendArrayToSize(baa, 2 * baa->nalloc);
 }
@@ -1322,7 +1332,7 @@ boxaaExtendArray(BOXAA  *baa)
  * <pre>
  * Notes:
  *      (1) If necessary, reallocs the boxa ptr array to %size.
- *      (2) %size limited to 1M boxa ptrs.
+ *      (2) The max number of boxa ptrs (%sizt) is limited to 1M.
  * </pre>
  */
 l_ok
@@ -1330,12 +1340,13 @@ boxaaExtendArrayToSize(BOXAA   *baa,
                        l_int32  size)
 {
 size_t  oldsize, newsize;
+BOXA  **newarray;
 
     if (!baa)
         return ERROR_INT("baa not defined", __func__, 1);
     if (baa->nalloc >= (l_int32)MaxBoxaaPtrArraySize)  /* belt & suspenders */
-        return ERROR_INT("baa has too many ptrs", __func__, 1);
-    if (size > MaxBoxaaPtrArraySize)
+        return ERROR_INT("baa at max ptrs; can't extend", __func__, 1);
+    if (size > (l_int32)MaxBoxaaPtrArraySize)
         return ERROR_INT("size > 1M boxa ptrs; too large", __func__, 1);
     if (size <= baa->nalloc) {
         L_INFO("size too small; no extension\n", __func__);
@@ -1344,10 +1355,13 @@ size_t  oldsize, newsize;
 
     oldsize = baa->nalloc * sizeof(BOXA *);
     newsize = size * sizeof(BOXA *);
-    if ((baa->boxa = (BOXA **)reallocNew((void **)&baa->boxa,
-                                         oldsize, newsize)) == NULL)
+    if ((newarray = (BOXA **)reallocNew((void **)&baa->boxa,
+                                        oldsize, newsize)) == NULL) {
         return ERROR_INT("new ptr array not returned", __func__, 1);
-    baa->nalloc = size;
+    } else {
+        baa->boxa = newarray;
+        baa->nalloc = size;
+    }
     return 0;
 }
 

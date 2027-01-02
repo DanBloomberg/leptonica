@@ -563,7 +563,7 @@ pixaAddBox(PIXA    *pixa,
  *
  * <pre>
  * Notes:
- *      (1) Doubles the size of the pixa and boxa ptr arrays.
+ *      (1) If possible, doubles the size of the pixa and boxa ptr arrays.
  *      (2) The max number of pix in the array is 5 million.
  * </pre>
  */
@@ -598,13 +598,14 @@ pixaExtendArrayToSize(PIXA   *pixa,
                       size_t  size)
 {
 size_t  oldsize, newsize;
+PIX   **newarray;
 
     if (!pixa)
         return ERROR_INT("pixa not defined", __func__, 1);
-    if (pixa->nalloc >= (l_int32)MaxPixaPtrArraySize)  /* belt & suspenders */
+    if (pixa->nalloc >= (l_int32)MaxPixaPtrArraySize)
         return ERROR_INT("pixa at max ptrs; can't extend", __func__, 1);
-    if (size > MaxPixaPtrArraySize)
-        return ERROR_INT("size > 5M ptrs; too large", __func__, 1);
+    if (size > (l_int32)MaxPixaPtrArraySize)
+        return ERROR_INT("size > 5M pix ptrs; too large", __func__, 1);
     if (size <= pixa->nalloc) {
         L_INFO("size too small; no extension\n", __func__);
         return 0;
@@ -612,10 +613,14 @@ size_t  oldsize, newsize;
 
     oldsize = pixa->nalloc * sizeof(PIX *);
     newsize = size * sizeof(PIX *);
-    if ((pixa->pix = (PIX **)reallocNew((void **)&pixa->pix,
-                                         oldsize, newsize)) == NULL)
+    if ((newarray = (PIX **)reallocNew((void **)&pixa->pix,
+                                        oldsize, newsize)) == NULL) {
         return ERROR_INT("new ptr array not returned", __func__, 1);
-    pixa->nalloc = size;
+    } else {
+        pixa->pix = newarray;
+        pixa->nalloc = size;
+    }
+
     return boxaExtendArrayToSize(pixa->boxa, size);
 }
 
@@ -1948,28 +1953,37 @@ PIXA    *pixac;
  *          is that some applications, like jbig2enc, can create a very
  *          large array of Pixa, each representing a character class
  *          that contains one or a few tiny bitmaps.
+ *      (2) Doubles the pta ptr array size, or raises to the max allowed size.
  * </pre>
  */
 static l_int32
 pixaaExtendArray(PIXAA  *paa)
 {
-size_t  oldsize, newsize;
+l_int32  newalloc;
+size_t   oldsize, newsize;
+PIXA   **newarray;
 
     if (!paa)
         return ERROR_INT("paa not defined", __func__, 1);
-    if (paa->nalloc >= (l_int32)MaxPixaaPtrArraySize / 2)
-        return ERROR_INT("paa near max ptrs; can't extend", __func__, 1);
+    if (paa->nalloc >= (l_int32)MaxPixaaPtrArraySize)
+        return ERROR_INT("paa at max ptrs; can't extend", __func__, 1);
     oldsize = paa->nalloc * sizeof(PIXA *);
-    newsize = 2 * oldsize;
-    if (newsize > 8 * MaxPixaaPtrArraySize) {
-        L_ERROR("newsize = %zu > 40 MB; too large\n", __func__, newsize);
-        return 1;
+    if (paa->nalloc >= (l_int32)MaxPixaaPtrArraySize / 2) {
+        newsize = (l_int32)MaxPixaaPtrArraySize * sizeof(PIXA *);
+        newalloc = (l_int32)MaxPixaaPtrArraySize;
+    } else {
+        newsize = 2 * oldsize;
+        newalloc = 2 * paa->nalloc;
     }
-    if ((paa->pixa = (PIXA **)reallocNew((void **)&paa->pixa,
-                                         oldsize, newsize)) == NULL)
-        return ERROR_INT("new ptr array not returned", __func__, 1);
 
-    paa->nalloc *= 2;
+    if ((newarray = (PIXA **)reallocNew((void **)&paa->pixa,
+                                         oldsize, newsize)) == NULL) {
+        return ERROR_INT("new ptr array not returned", __func__, 1);
+    } else {
+        paa->pixa = newarray;
+	paa->nalloc = newalloc;
+    }
+
     return 0;
 }
 

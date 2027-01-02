@@ -155,7 +155,6 @@ static const l_int32   InitialPtrArraySize = 50;      /*!< n'importe quoi */
     /* Static functions */
 static l_int32 sarrayExtendArray(SARRAY *sa);
 
-
 /*--------------------------------------------------------------------------*
  *                   String array create/destroy/copy/extend                *
  *--------------------------------------------------------------------------*/
@@ -470,30 +469,38 @@ l_int32  n;
  *
  * <pre>
  * Notes:
- *      (1) Doubles the size of the string ptr array.
+ *      (1) Doubles the size of the string ptr array, or raises it to
+ *          the maximum size allowed.
  *      (2) The max number of strings is 50M.
  * </pre>
  */
 static l_int32
 sarrayExtendArray(SARRAY  *sa)
 {
-size_t  oldsize, newsize;
+char   **newarray;
+l_int32  newalloc;
+size_t   oldsize, newsize;
 
     if (!sa)
         return ERROR_INT("sa not defined", __func__, 1);
     if (sa->nalloc >= (l_int32)MaxPtrArraySize)
         return ERROR_INT("sa near maximum ptr size; can't extend", __func__, 1);
     oldsize = sa->nalloc * sizeof(char *);
-    if (sa->nalloc > (l_int32)(MaxPtrArraySize / 2)) {
+    if (sa->nalloc >= (l_int32)(MaxPtrArraySize / 2)) {
         newsize = MaxPtrArraySize * sizeof(char *);
-        sa->nalloc = (l_int32)MaxPtrArraySize;
+        newalloc = (l_int32)MaxPtrArraySize;
     } else {
         newsize = 2 * oldsize;
-        sa->nalloc *= 2;
+        newalloc = 2 * sa->nalloc;
     }
-    if ((sa->array = (char **)reallocNew((void **)&sa->array,
-                                         oldsize, newsize)) == NULL)
+
+    if ((newarray = (char **)reallocNew((void **)&sa->array,
+                                         oldsize, newsize)) == NULL) {
         return ERROR_INT("new ptr array not returned", __func__, 1);
+    } else {
+        sa->array = newarray;
+        sa->nalloc = newalloc;
+    }
 
     return 0;
 }

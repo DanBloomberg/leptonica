@@ -733,10 +733,14 @@ L_DEWARPA  *dewa;
         return;
 
     for (i = 0; i < dewa->nalloc; i++) {
-        if ((dew = dewa->dewarp[i]) != NULL)
-            dewarpDestroy(&dew);
-        if ((dew = dewa->dewarpcache[i]) != NULL)
-            dewarpDestroy(&dew);
+        if (dewa->dewarp) {
+            if ((dew = dewa->dewarp[i]) != NULL)
+                dewarpDestroy(&dew);
+        }
+        if (dewa->dewarpcache) {
+            if ((dew = dewa->dewarpcache[i]) != NULL)
+                dewarpDestroy(&dew);
+        }
     }
     numaDestroy(&dewa->namodels);
     numaDestroy(&dewa->napages);
@@ -765,6 +769,8 @@ L_DEWARP   *dew;
         return ERROR_INT("dewa or dew not defined", __func__, 1);
     if (pageno < 0 || pageno > dewa->maxpage)
         return ERROR_INT("page out of bounds", __func__, 1);
+    if (dewa->dewarp == NULL)
+        return ERROR_INT("dewa->dewarp array not defined", __func__, 1);
     if ((dew = dewa->dewarp[pageno]) == NULL)
         return ERROR_INT("dew not defined", __func__, 1);
 
@@ -862,26 +868,51 @@ L_DEWARP  *prevdew;
  */
 static l_int32
 dewarpaExtendArraysToSize(L_DEWARPA  *dewa,
-                         l_int32     size)
+                          l_int32     size)
 {
+l_int32     i, initsize;
+L_DEWARP  **oldArray1, **oldArray2, **newArray1, **newArray2;
+
     if (!dewa)
         return ERROR_INT("dewa not defined", __func__, 1);
     if (size <= 0)  /* belt & suspenders */
         return ERROR_INT("size <= 0", __func__, 1);
-    if (size > MaxPtrArraySize)
+    if (size > (l_int32)MaxPtrArraySize)
         return ERROR_INT("size > max allowed pages; can't extend", __func__, 1);
 
-    if (size > dewa->nalloc) {
-        if ((dewa->dewarp = (L_DEWARP **)reallocNew((void **)&dewa->dewarp,
-                sizeof(L_DEWARP *) * dewa->nalloc,
-                size * sizeof(L_DEWARP *))) == NULL)
-            return ERROR_INT("new ptr array not returned", __func__, 1);
-        if ((dewa->dewarpcache =
-                (L_DEWARP **)reallocNew((void **)&dewa->dewarpcache,
-                sizeof(L_DEWARP *) * dewa->nalloc,
-                size * sizeof(L_DEWARP *))) == NULL)
-            return ERROR_INT("new ptr cache array not returned", __func__, 1);
-        dewa->nalloc = size;
+    initsize = dewa->nalloc;
+    if (size > initsize) {
+        oldArray1 = (L_DEWARP **)LEPT_CALLOC(initsize, sizeof(L_DEWARPA *));
+        oldArray2 = (L_DEWARP **)LEPT_CALLOC(initsize, sizeof(L_DEWARPA *));
+        if (!oldArray1 || !oldArray2) {
+            LEPT_FREE(oldArray1);
+            LEPT_FREE(oldArray2);
+            return ERROR_INT("alloc failure for ptr array", __func__, 1);
+        }
+        for (i = 0; i < initsize; i++) {
+            oldArray1[i] = dewa->dewarp[i];
+            oldArray2[i] = dewa->dewarpcache[i];
+        }
+            /* The realloc destroys the input arrays */
+        newArray1 = (L_DEWARP **)reallocNew((void **)&oldArray1,
+                initsize * sizeof(L_DEWARP *),
+                size * sizeof(L_DEWARP *));
+        newArray2 = (L_DEWARP **)reallocNew((void **)&oldArray2,
+                initsize * sizeof(L_DEWARP *),
+                size * sizeof(L_DEWARP *));
+        if (newArray1 && newArray2) {
+            LEPT_FREE(dewa->dewarp);
+            LEPT_FREE(dewa->dewarpcache);
+            dewa->dewarp = newArray1;
+            dewa->dewarpcache = newArray2;
+            dewa->nalloc = size;
+        } else {
+            LEPT_FREE(oldArray1);
+            LEPT_FREE(oldArray2);
+            LEPT_FREE(newArray1);
+            LEPT_FREE(newArray2);
+            return ERROR_INT("realloc failure for dewarp array", __func__, 1);
+        }
     }
     return 0;
 }

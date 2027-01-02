@@ -217,21 +217,41 @@ void  *item;
  *
  * \param[in]    lstack
  * \return  0 if OK; 1 on error
+ *
+ * <pre>
+ * Notes:
+ *      (1) Doubles the array size, or raises to the max allowed size.
+ *      (2) The max number of ptrs is 10M.
+ * </pre>
  */
 static l_int32
 lstackExtendArray(L_STACK  *lstack)
 {
+l_int32  newalloc;
+size_t   oldsize, newsize;
+void   **newarray;
+
     if (!lstack)
         return ERROR_INT("lstack not defined", __func__, 1);
-    if (lstack->nalloc >= (l_int32)MaxPtrArraySize / 2)
-        return ERROR_INT("lstack near max size; can't extend", __func__, 1);
+    if (lstack->nalloc >= (l_int32)MaxPtrArraySize)
+        return ERROR_INT("lstack at max size; can't extend", __func__, 1);
+    oldsize = lstack->nalloc * sizeof(void *);
+    if (lstack->nalloc >= (l_int32)MaxPtrArraySize / 2) {
+        newsize = MaxPtrArraySize * sizeof(void *);
+        newalloc = (l_int32)MaxPtrArraySize;
+    } else {
+        newsize = 2 * oldsize;
+        newalloc = 2 * lstack->nalloc;
+    }
 
-    if ((lstack->array = (void **)reallocNew((void **)&lstack->array,
-                              sizeof(void *) * lstack->nalloc,
-                              2 * sizeof(void *) * lstack->nalloc)) == NULL)
-        return ERROR_INT("new lstack array not defined", __func__, 1);
+    if ((newarray = (void **)reallocNew((void **)&lstack->array,
+                                         oldsize, newsize)) == NULL) {
+        return ERROR_INT("new ptr array not returned", __func__, 1);
+    } else {
+        lstack->array = newarray;
+        lstack->nalloc = newalloc;
+    }
 
-    lstack->nalloc = 2 * lstack->nalloc;
     return 0;
 }
 

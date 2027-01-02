@@ -1584,7 +1584,14 @@ l_int32  i;
  * Notes:
  *      (1) If newsize == 0, frees input data and nulls ptr
  *      (2) If input data is null, only callocs new memory
- *      (3) This differs from realloc in that it always allocates
+ *      (3) If the calloc fails, it returns NULL and does not change
+ *          the input data.
+ *      (4) Do not assign the return value to the input data.  After a
+ *          calloc failure, it will overwrite that data will NULL, causing
+ *          a memory leak.  Even worse, the number of elements allocated
+ *          in the input array will be unchanged, eventually crashing
+ *          due to an array access into a null ptr.
+ *      (5) This differs from realloc in that it always allocates
  *          new memory (if newsize > 0) and initializes it to 0,
  *          it requires the amount of old data to be copied,
  *          and it takes the address of the input ptr and

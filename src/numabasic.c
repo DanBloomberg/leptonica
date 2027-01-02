@@ -487,28 +487,38 @@ l_int32  n;
  *
  * <pre>
  * Notes:
- *      (1) The max number of floats is 100M.
+ *      (1) Doubles the array size, or raises to the max allowed size.
+ *      (2) The max number of floats is 100M.
  * </pre>
  */
 static l_int32
 numaExtendArray(NUMA  *na)
 {
-size_t  oldsize, newsize;
+l_int32     newalloc;
+size_t      oldsize, newsize;
+l_float32  *newarray;
 
     if (!na)
         return ERROR_INT("na not defined", __func__, 1);
-    if (na->nalloc > (l_int32)MaxFloatArraySize / 2)
-        return ERROR_INT("na near max ptrs; can't extend", __func__, 1);
+    if (na->nalloc >= (l_int32)MaxFloatArraySize)
+        return ERROR_INT("na at max size; can't extend", __func__, 1);
     oldsize = na->nalloc * sizeof(l_float32);
-    newsize = 2 * oldsize;
-    if (newsize > 4 * MaxFloatArraySize)
-        return ERROR_INT("newsize > 400 MB; too large", __func__, 1);
+    if (na->nalloc >= (l_int32)MaxFloatArraySize / 2) {
+        newsize = MaxFloatArraySize * sizeof(l_float32);
+        newalloc = (l_int32)MaxFloatArraySize;
+    } else {
+        newsize = 2 * oldsize;
+        newalloc = 2 * na->nalloc;
+    }
 
-    if ((na->array = (l_float32 *)reallocNew((void **)&na->array,
-                                             oldsize, newsize)) == NULL)
+    if ((newarray = (l_float32 *)reallocNew((void **)&na->array,
+                                             oldsize, newsize)) == NULL) {
         return ERROR_INT("new ptr array not returned", __func__, 1);
+    } else {
+        na->array = newarray;
+        na->nalloc = newalloc;
+    }
 
-    na->nalloc *= 2;
     return 0;
 }
 
@@ -1498,28 +1508,38 @@ NUMA    *nac;
  *
  * <pre>
  * Notes:
- *      (1) The max number of numa ptrs is 1M.
+ *      (1) Doubles the numa ptr array size, or raises to the max allowed size.
+ *      (2) The max number of numa ptrs is 1M.
  * </pre>
  */
 static l_int32
 numaaExtendArray(NUMAA  *naa)
 {
-size_t  oldsize, newsize;
+l_int32  newalloc;
+size_t   oldsize, newsize;
+NUMA   **newarray;
 
     if (!naa)
         return ERROR_INT("naa not defined", __func__, 1);
-    if (naa->nalloc >= (l_int32)MaxPtrArraySize / 2)
-        return ERROR_INT("naa near max size; can't extend", __func__, 1);
+    if (naa->nalloc >= (l_int32)MaxPtrArraySize)
+        return ERROR_INT("naa at max size; can't extend", __func__, 1);
     oldsize = naa->nalloc * sizeof(NUMA *);
-    newsize = 2 * oldsize;
-    if (newsize > 8 * MaxPtrArraySize)
-        return ERROR_INT("newsize > 8 MB; too large", __func__, 1);
+    if (naa->nalloc >= (l_int32)MaxPtrArraySize / 2) {
+        newsize = MaxPtrArraySize * sizeof(NUMA *);
+        newalloc = (l_int32)MaxPtrArraySize;
+    } else {
+        newsize = 2 * oldsize;
+        newalloc = 2 * naa->nalloc;
+    }
 
-    if ((naa->numa = (NUMA **)reallocNew((void **)&naa->numa,
-                                         oldsize, newsize)) == NULL)
+    if ((newarray = (NUMA **)reallocNew((void **)&naa->numa,
+                                         oldsize, newsize)) == NULL) {
         return ERROR_INT("new ptr array not returned", __func__, 1);
+    } else {
+        naa->numa = newarray;
+        naa->nalloc = newalloc;
+    }
 
-    naa->nalloc *= 2;
     return 0;
 }
 

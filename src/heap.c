@@ -215,14 +215,42 @@ lheapAdd(L_HEAP  *lh,
  *
  * \param[in]    lh    heap
  * \return  0 if OK, 1 on error
+ *
+ * <pre>
+ * Notes:
+ *      (1) Doubles the array size, or raises to the max allowed size.
+ *      (2) The max number of ptrs is 1M.
+ * </pre>
+
  */
 static l_int32
 lheapExtendArray(L_HEAP  *lh)
 {
+l_int32  newalloc;
+size_t   oldsize, newsize;
+void   **newarray;
+
     if (!lh)
         return ERROR_INT("lh not defined", __func__, 1);
-    if (lh->nalloc >= (l_int32)MaxPtrArraySize / 2)
-        return ERROR_INT("heap size near max; can't extend", __func__, 1);
+    if (lh->nalloc >= (l_int32)MaxPtrArraySize)
+        return ERROR_INT("heap at max size; can't extend", __func__, 1);
+    oldsize = lh->nalloc * sizeof(void *);
+    if (lh->nalloc >= (l_int32)MaxPtrArraySize / 2) {
+        newsize = MaxPtrArraySize * sizeof(void *);
+        newalloc = (l_int32)MaxPtrArraySize;
+    } else {
+        newsize = 2 * oldsize;
+        newalloc = 2 * lh->nalloc;
+    }
+
+    if ((newarray = (void **)reallocNew((void **)&lh->array,
+                                         oldsize, newsize)) == NULL) {
+        return ERROR_INT("new ptr array not returned", __func__, 1);
+    } else {
+        lh->array = newarray;
+        lh->nalloc = newalloc;
+    }
+
 
     if ((lh->array = (void **)reallocNew((void **)&lh->array,
                                 sizeof(void *) * lh->nalloc,

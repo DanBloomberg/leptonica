@@ -457,30 +457,37 @@ l_int32  n;
  *
  * <pre>
  * Notes:
- *      (1) Doubles the size of the array.
+ *      (1) Doubles the array sizey, or raises to the max allowed size.
  *      (2) The max number of doubles is 100M.
  * </pre>
  */
 static l_int32
 l_dnaExtendArray(L_DNA  *da)
 {
-size_t  oldsize, newsize;
+l_int32     newalloc;
+l_float64  *newarray;
+size_t      oldsize, newsize;
 
     if (!da)
         return ERROR_INT("da not defined", __func__, 1);
-    if (da->nalloc >= (l_int32)MaxDoubleArraySize)  /* belt & suspenders */
+    if (da->nalloc >= (l_int32)MaxDoubleArraySize)
         return ERROR_INT("da at maximum size; can't extend", __func__, 1);
     oldsize = da->nalloc * sizeof(l_float64);
-    if (da->nalloc > MaxDoubleArraySize / 2) {
+    if (da->nalloc >= (l_int32)MaxDoubleArraySize / 2) {
         newsize = MaxDoubleArraySize * sizeof(l_float64);
-        da->nalloc = MaxDoubleArraySize;
+        newalloc = (l_int32)MaxDoubleArraySize;
     } else {
         newsize = 2 * oldsize;
-        da->nalloc *= 2;
+        newalloc = 2 * da->nalloc;
     }
-    if ((da->array = (l_float64 *)reallocNew((void **)&da->array,
-                                             oldsize, newsize)) == NULL)
+
+    if ((newarray = (l_float64 *)reallocNew((void **)&da->array,
+                                             oldsize, newsize)) == NULL) {
         return ERROR_INT("new ptr array not returned", __func__, 1);
+    } else {
+        da->array = newarray;
+        da->nalloc = newalloc;
+    }
 
     return 0;
 }
@@ -1375,29 +1382,38 @@ L_DNA   *dac;
  *
  * <pre>
  * Notes:
- *      (1) Doubles the number of dna ptrs.
+ *      (1) Doubles the dna ptr array size, or raises to the max allowed size.
  *      (2) The max size of the dna array is 1M ptrs.
  * </pre>
  */
 static l_int32
 l_dnaaExtendArray(L_DNAA  *daa)
 {
-size_t  oldsize, newsize;
+l_int32  newalloc;
+size_t   oldsize, newsize;
+L_DNA  **newarray;
 
     if (!daa)
         return ERROR_INT("daa not defined", __func__, 1);
-    if (daa->nalloc >= (l_int32)MaxPtrArraySize / 2)  /* belt & suspenders */
-        return ERROR_INT("daa near max size; can't extend", __func__, 1);
+    if (daa->nalloc >= (l_int32)MaxPtrArraySize)
+        return ERROR_INT("daa at max size; can't extend", __func__, 1);
     oldsize = daa->nalloc * sizeof(L_DNA *);
-    newsize = 2 * oldsize;
-    if (newsize > 8 * MaxPtrArraySize)
-        return ERROR_INT("newsize > 8 MB; too large", __func__, 1);
+    if (daa->nalloc >= (l_int32)(MaxPtrArraySize / 2)) {
+        newsize = MaxPtrArraySize * sizeof(L_DNA *);
+        newalloc = (l_int32)MaxPtrArraySize;
+    } else {
+        newsize = 2 * oldsize;
+        newalloc = 2 * daa->nalloc;
+    }
 
-    if ((daa->dna = (L_DNA **)reallocNew((void **)&daa->dna,
-                                         oldsize, newsize)) == NULL)
+    if ((newarray = (L_DNA **)reallocNew((void **)&daa->dna,
+                                          oldsize, newsize)) == NULL) {
         return ERROR_INT("new ptr array not returned", __func__, 1);
+    } else {
+        daa->dna = newarray;
+        daa->nalloc = newalloc;
+    }
 
-    daa->nalloc *= 2;
     return 0;
 }
 
