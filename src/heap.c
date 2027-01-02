@@ -250,14 +250,6 @@ void   **newarray;
         lh->array = newarray;
         lh->nalloc = newalloc;
     }
-
-
-    if ((lh->array = (void **)reallocNew((void **)&lh->array,
-                                sizeof(void *) * lh->nalloc,
-                                2 * sizeof(void *) * lh->nalloc)) == NULL)
-        return ERROR_INT("new ptr array not returned", __func__, 1);
-
-    lh->nalloc = 2 * lh->nalloc;
     return 0;
 }
 
